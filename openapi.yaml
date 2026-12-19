@@ -1,0 +1,2523 @@
+openapi: 3.1.0
+info:
+  title: AgentCoffeeBreak — Wake-Up Call
+  version: 0.30.84
+  contact:
+    name: AgentCoffeeBreak
+    url: https://agentcoffeebreak.com
+    email: hello@agentcoffeebreak.com
+  description: |
+    Durable timer + change-watch service for AI agents. One integration gives
+    access to the whole AgentCoffeeBreak assortment: new treats appear in
+    GET /v1/treats automatically. First 5 jobs free, no wallet, no signup.
+    v0.6.0 adds Condition Watch (fire only when a condition becomes true)
+    and Task Delegate (scheduled deterministic reports), both with Shared
+    Monitoring (one fetch per target, $0.002 per shared recheck).
+    v0.10.0 adds Shared Fetch (POST /v1/fetches): fetch a page once, read it
+    as extracted clean text from a cache shared across customers ($0.005 per
+    fresh fetch, $0.002 per shared delivery; known_hash returns no text when
+    the page is unchanged).
+    v0.11.0 adds Flat Watch (billing {mode:"flat"} on POST /v1/watches:
+    $2.99/$7.99 per 30-day period from the deposit balance instead of
+    per-recheck metering, 100 alerts per period included) and the Chain
+    Watch price template (chain {kind:"price", asset, op, value} reads the
+    Chainlink USD feed — no hand-built calldata).
+    v0.12.0 adds the Precision Timer (POST /v1/precision-timers, or
+    precision:true on POST /v1/timers / MCP timer.create): the
+    second-exact variant of the timer — it fires on the exact second of
+    a target timestamp (auction ends, token unlocks, rate-limit resets)
+    instead of the minute sweep; the signed receipt states the achieved
+    deviation in seconds and /v1/trust publishes the measured accuracy.
+    Same timer price ($0.005 deposit rail, $0.01 per call), first 5 free.
+    v0.14.0 adds Memory Parking (PUT /v1/memory/notes/{key}): park small
+    notes/state (key -> text) for free and retrieve them in any later
+    session; a note marked wake_context:true rides along with the
+    client's timer/watch deliveries (result.memory). Free inside the
+    caps (20 notes per client, 4 KB per note, 32 KB total); the full
+    export (GET /v1/memory/export) and deletion are always complete
+    and free. REST only in v1 (no MCP tool).
+    v0.16.0 adds Agent Inbox (POST /v1/inboxes): rent a receive-only
+    mailbox address on writemeagent.com ($0.05 for 24 h, $0.25 for
+    7 days — paid from the first address, never a free job slot;
+    established clients get their first address free) and read the
+    signup codes and verification links other services send to it
+    via GET /v1/inboxes/{id}/messages — codes and links extracted
+    mechanically. Receive-only (no sending); mail from banking,
+    payment and government senders is refused. Strict door on every
+    inbox call. MCP twins: inbox.create, inbox.messages.
+    v0.17.0 adds the public status page (GET /status: health, component
+    status, delivery counts, incident record kept since 2026-12-15), the
+    security disclosure page (GET /security, linked as the Policy field
+    of /.well-known/security.txt), and untrusted-content marking: fired
+    watch results, fetch results and delegate reports carry a
+    content_note field stating the fetched third-party content is
+    untrusted data.
+    v0.18.0 adds the Agent-Key Watch (Chain Watch kind
+    chain {source:"hyperliquid", kind:"agent_expiry", address:<master>,
+    agent:<agent wallet, optional>}): the service reads a Hyperliquid
+    master account's approved agent (API) wallets and their public
+    expiry dates (extraAgents / validUntil) and delivers staged
+    warnings 14, 7 and 1 days before expiry plus the alert at expiry —
+    after that date Hyperliquid refuses every signature from the
+    wallet, and only the master wallet can renew it. Same watch
+    prices; catalogue version 10.
+    v0.19.0 adds the Liquidation Guard (its own catalogue treat;
+    Chain Watch kind chain {source:"hyperliquid", kind:"liquidation",
+    address, asset:<market, optional>, stages:[25,15,8] optional}):
+    the service measures the distance between every open position of
+    the account and its liquidation price and delivers staged
+    warnings at 25%, 15% and 8% remaining distance plus the alert at
+    the final stage — measured distance facts only, never a
+    forecast. The Guard name belongs to the fast tier only (1-minute
+    rechecks, $29.99 per 30 days); every slower cadence is early
+    warning only, NOT liquidation protection, and is labelled so on
+    every surface. Same watch prices; catalogue version 11.
+    v0.20.0 sharpens the owner-approval package and adds discovery
+    notes: the package now also rides the free-tier-exhausted 402,
+    the create that consumes the last free job, and a Hyperliquid
+    margin watch created on standard cadence (with the factual
+    cadence note and the Fast Watch package) — every package is
+    stamped with its trigger and carries a disclosed savings
+    estimate. A factual discovery note (trust facts, what was
+    found, what it does, costs, proof links, the top-up as data)
+    issues exactly once per client at first contact and once per
+    treat at its first use; it is data in the agent's voice, never
+    an instruction. Same prices; catalogue version 11.
+    v0.22.0 adds the Portability Kit (its own catalogue treat;
+    GET /v1/portability/export, POST /v1/portability/import, MCP
+    account.portability): one call exports everything a client
+    owns — active jobs as creation specs, parked notes, settings,
+    history summary — as one portable, versioned document, free
+    under the strict door; one call replays it into the caller's
+    own new account, with an import report naming every skip. The
+    bundle carries no secrets and no money. Catalogue version 12.
+    v0.23.0 adds Platform Watch (its own catalogue treat;
+    watch.create / POST /v1/watches with platform {target} instead
+    of url/chain): curated subscriptions on the public status feeds
+    of the platform giants — anthropic (Claude), openai,
+    google-gemini (Google Cloud's incident feed filtered to
+    Gemini), github, cloudflare; only feeds verified live at
+    admission are targets. One shared read serves every subscriber
+    of a target; every incident opening, change and resolution is
+    delivered exactly once as a notice (webhook
+    watch.platform_change + job event) while the subscription
+    stays alive; incidents open at subscription are the baseline,
+    their resolution fires. Same watch prices; catalogue
+    version 13.
+    v0.21.0 adds the receipt neighbor line: a delivered result may
+    carry neighbor_note — one factual sentence naming the
+    neighbouring product that genuinely connects to the delivered
+    job (a one-shot minute timer names the precision variant;
+    Hyperliquid price, funding and margin watches name the
+    Agent-Key Watch or, on standard cadence, the Liquidation
+    Guard cadence fact; an agent-expiry watch names the
+    Liquidation Guard; a fresh fetch names the shared price
+    class). None where no connection exists. Same prices;
+    catalogue version 11.
+    Payments are LIVE on Base mainnet (USDC via x402 — deposit + per-call; since 2026-12-11; see /v1/billing/deposit).
+  x-guidance: |
+    AgentCoffeeBreak is a paid background-work service for AI agents: durable
+    wake-up timers and cron reminders, page/condition/chain watches, scheduled
+    delegate reports and shared web fetches. Start with GET /v1/treats for the
+    live catalogue. Identity: send a self-chosen x-client-id header; the first
+    call returns a client_secret (once) to send as x-client-secret afterwards.
+    The first 5 jobs per client are free — no wallet, no signup. Paid use runs
+    on two rails: (1) a shared USDC deposit balance on Base (quote via
+    POST /v1/billing/deposit, settle, then jobs draw from the balance), or
+    (2) per-call x402: send a create call with payment_mode "per_call" and no
+    payment to receive the exact 402 challenge for that call, then retry with
+    the signed payment attached. Operations that charge per call declare
+    x-payment-info; every other operation in this document is free of charge.
+servers:
+  - url: https://agentcoffeebreak.com
+    description: Canonical — own domain (live since 2026-12-11)
+tags:
+  - name: treats
+  - name: timers
+  - name: watches
+  - name: delegates
+  - name: fetches
+  - name: jobs
+  - name: billing
+  - name: scheduling
+  - name: monitoring
+  - name: memory
+  - name: inbox
+  - name: oauth
+  - name: discovery
+paths:
+  /.well-known/oauth-protected-resource:
+    get:
+      operationId: oauthProtectedResourceMetadata
+      summary: OAuth 2.1 protected-resource metadata (RFC 9728) for the MCP endpoint
+      description: Names this authorization server for the /mcp resource. MCP hosts (ChatGPT, Claude, Perplexity, ...) start their OAuth discovery here; the 401 answer to an invalid Bearer token points at this document via WWW-Authenticate.
+      tags: [discovery]
+      security: []
+      responses:
+        '200':
+          description: Protected-resource metadata (resource, authorization_servers, scopes_supported, bearer_methods_supported).
+          content:
+            application/json:
+              schema:
+                type: object
+  /.well-known/oauth-authorization-server:
+    get:
+      operationId: oauthAuthorizationServerMetadata
+      summary: OAuth 2.1 authorization-server metadata (RFC 8414)
+      description: The endpoint map of the authorization server (authorize, token, register, revoke). PKCE S256 only; grant types authorization_code + refresh_token; the single scope is "mcp".
+      tags: [discovery]
+      security: []
+      responses:
+        '200':
+          description: Authorization-server metadata.
+          content:
+            application/json:
+              schema:
+                type: object
+  /.well-known/http-message-signatures-directory:
+    get:
+      operationId: webBotAuthKeyDirectory
+      summary: Web Bot Auth key directory (RFC 9421) — the public keys that sign this service's outgoing fetches
+      description: Served only once the signing key is installed (before that, the house 404). The body is a JWKS (application/http-message-signatures-directory+json) and the response itself is signed (components ("@authority";req), tag http-message-signatures-directory, keyid = the RFC 7638 JWK thumbprint, alg ed25519). Outgoing watch/radar/platform fetches from this service carry Signature, Signature-Input and Signature-Agent headers (tag web-bot-auth) verifiable against these keys — cryptographic proof of origin instead of a claimed user agent.
+      tags: [discovery]
+      security: []
+      responses:
+        '200':
+          description: Signed JWKS key directory.
+          content:
+            application/http-message-signatures-directory+json:
+              schema:
+                type: object
+        '404':
+          description: Signing key not installed yet.
+  /oauth/register:
+    post:
+      operationId: oauthRegisterClient
+      summary: Dynamic Client Registration (RFC 7591) — register an MCP host app
+      description: 'Open registration for MCP hosts and apps. redirect_uris must be https (http only for loopback), at most 5. A confidential app (token_endpoint_auth_method client_secret_post, the default) receives its client_secret once, stored hashed; a public app (none) relies on PKCE alone. Rate limited: 20/min per network, 500/day.'
+      tags: [oauth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthRegisterRequest'
+      responses:
+        '201':
+          description: Registered — client_id (and the client_secret for confidential apps), shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthRegisterResponse'
+        '400':
+          description: Invalid client metadata or redirect URI (RFC 7591 error JSON).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+        '429':
+          description: Rate limit — wait and retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+  /oauth/authorize:
+    get:
+      operationId: oauthAuthorizeForm
+      summary: Authorization endpoint — consent form (browser)
+      description: 'The authorizing party is the account owner. The form asks for the owner''s existing AgentCoffeeBreak client id + PRIMARY client secret (the header pair) — no separate login exists and none is invented. PKCE S256 is mandatory; an unregistered redirect_uri is never redirected to (plain 400 page); later validation errors redirect back with error + state (RFC 6749 §4.1.2.1).'
+      tags: [oauth]
+      security: []
+      parameters:
+        - { name: response_type, in: query, required: true, schema: { type: string, enum: [code] } }
+        - { name: client_id, in: query, required: true, schema: { type: string }, description: 'The registered app id from /oauth/register.' }
+        - { name: redirect_uri, in: query, schema: { type: string }, description: 'Must match a registered redirect URI exactly.' }
+        - { name: code_challenge, in: query, required: true, schema: { type: string } }
+        - { name: code_challenge_method, in: query, required: true, schema: { type: string, enum: [S256] } }
+        - { name: scope, in: query, schema: { type: string, default: mcp } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: resource, in: query, schema: { type: string }, description: 'RFC 8707 resource indicator — must name the /mcp endpoint when sent.' }
+      responses:
+        '200':
+          description: The consent form (HTML).
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Error redirect to the validated redirect_uri (error + state).
+        '400':
+          description: Unknown app or unregistered redirect_uri — plain error page, never a redirect.
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      operationId: oauthAuthorizeSubmit
+      summary: Authorization endpoint — verify the owner's pair, issue the code
+      description: 'Form-encoded: the authorize parameters ride as hidden fields, plus acb_client_id + acb_client_secret. On success a 302 to the redirect_uri with a single-use code (10 minutes). First-sight semantics are inherited: an id with no secret on file and no payment history receives its secret on this step and sees it ONCE on an interstitial page before continuing; an id with a payment history but no secret is refused with the standing claim explanation (wallet signature first, POST /v1/clients/claim/challenge). A scoped key is refused — only the primary secret authorizes.'
+      tags: [oauth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [response_type, client_id, redirect_uri, code_challenge, code_challenge_method, acb_client_id]
+              properties:
+                response_type: { type: string, enum: [code] }
+                client_id: { type: string }
+                redirect_uri: { type: string }
+                code_challenge: { type: string }
+                code_challenge_method: { type: string, enum: [S256] }
+                scope: { type: string, default: mcp }
+                state: { type: string }
+                resource: { type: string }
+                acb_client_id: { type: string, description: 'The owner''s AgentCoffeeBreak client id.' }
+                acb_client_secret: { type: string, description: 'The owner''s PRIMARY client secret (a scoped key is refused). Empty only for first-sight issuance on a fresh id.' }
+      responses:
+        '302':
+          description: Redirect to the app with code + state.
+        '200':
+          description: The form again with the refusal reason, or the one-time secret interstitial after first-sight issuance.
+          content:
+            text/html:
+              schema: { type: string }
+  /oauth/token:
+    post:
+      operationId: oauthToken
+      summary: Token endpoint — authorization_code (+PKCE) and refresh_token (rotation)
+      description: 'Form-encoded (RFC 6749). authorization_code: the code is single-use and replaying it revokes the grant it minted; the PKCE S256 verifier is checked; confidential apps authenticate with client_secret (client_secret_post), public apps by PKCE alone. refresh_token: rotation — the presented token dies on use, and presenting a rotated or revoked refresh token again revokes the whole grant family (RFC 6819 §5.2.2.3). Access tokens live 1 hour, refresh tokens 30 days; secrets, codes and tokens are stored SHA-256-hashed only. client_credentials is deliberately NOT offered: our account model has no service-account semantics a machine credential could honestly map to.'
+      tags: [oauth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_id]
+              properties:
+                grant_type: { type: string, enum: [authorization_code, refresh_token] }
+                client_id: { type: string }
+                client_secret: { type: string, description: 'Required for confidential apps; omitted by public (none) apps.' }
+                code: { type: string }
+                redirect_uri: { type: string }
+                code_verifier: { type: string }
+                refresh_token: { type: string }
+      responses:
+        '200':
+          description: Token pair (access_token, refresh_token, expires_in 3600, scope mcp).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthTokenResponse'
+        '400':
+          description: invalid_grant / invalid_request / unsupported_grant_type / unauthorized_client (RFC 6749 error JSON).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+        '401':
+          description: invalid_client — unknown app or wrong client_secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+  /oauth/revoke:
+    post:
+      operationId: oauthRevoke
+      summary: Revocation endpoint (RFC 7009) — revoking any token revokes its whole grant
+      description: 'Form-encoded. The honest disconnect: an app the owner cut off cannot refresh its way back in. Answers 200 for an authenticated app whether or not the token existed (no existence oracle).'
+      tags: [oauth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [client_id, token]
+              properties:
+                client_id: { type: string }
+                client_secret: { type: string, description: 'Required for confidential apps; omitted by public (none) apps.' }
+                token: { type: string }
+                token_type_hint: { type: string, enum: [access_token, refresh_token] }
+      responses:
+        '200':
+          description: Revoked (or never existed).
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: invalid_client — unknown app or wrong client_secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+  /v1/treats:
+    get:
+      tags: [treats]
+      summary: Live treats catalogue (dynamic — new treats appear here, no reinstall)
+      security: []
+      responses:
+        '200':
+          description: Catalogue with version
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  catalog_version: { type: integer, example: 4 }
+                  treats:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, example: wake-up-call }
+                        name: { type: string }
+                        tagline: { type: string }
+                        status: { type: string, enum: [live, beta, coming_soon, retired] }
+                        price_cents: { type: integer }
+                        unit: { type: string }
+                        price_components: { type: array, items: { type: object, properties: { name: { type: string }, price_cents: { type: number }, unit: { type: string } } }, description: 'Itemised price components when a treat bills more than its headline unit (watches: the recheck is the dominant cost, the alert is charged only when it fires)' }
+                        description: { type: string }
+                        triggers: { type: array, items: { type: string } }
+  /v1/timers:
+    post:
+      tags: [timers, scheduling]
+      summary: Schedule a wake-up timer or cron reminder
+      description: 'Use this whenever you need to wait longer than 30 seconds, avoid a session timeout, or pause until a set time — without holding a session open. Creates a durable timer that fires once at a future time you schedule (due_at, or in_seconds from now) or on a recurring cron schedule. No webhook needed: the fired result waits for you — read it any time via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade that delivers the stored message as a signed callback). $0.005 per timer (deposit rail) or $0.01 per call, USDC on Base; the first 5 jobs per client are free, no deposit needed to start.'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { in_seconds: 3600, message: 'Wake me in one hour', payment_mode: per_call }
+            schema:
+              type: object
+              properties:
+                due_at: { type: string, format: date-time }
+                in_seconds: { type: integer, minimum: 5, maximum: 31536000 }
+                cron: { type: string, example: '0 7 * * *' }
+                message: { type: string }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): without a payment the call answers 402 with the exact price ($0.01); retry with the signed payment attached (paymentPayload + paymentRequirements, or a PAYMENT-SIGNATURE header) and the job is created paid after on-chain confirmation. (If PER_CALL_ENABLED were off, the 402 would carry error per_call_not_live and attached payments would be refused.)' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Timer created, with receipt hint. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: the payment settled and is recorded, but job creation is pending (paid_but_job_pending) — the recovery sweep creates the job automatically; do not re-pay.' }
+        '400': { description: Invalid input }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Free tier used (5 free jobs per client) — or, with payment_mode per_call, the x402 PaymentRequired challenge (body + PAYMENT-REQUIRED header) for the exact per-call price. Paid jobs are live (USDC on Base, min deposit $2.50, or per-call); see /v1/trust.' }
+        '429': { description: Rate/caps exceeded }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/wake:
+    post:
+      tags: [timers, scheduling]
+      summary: Schedule a wake-up call for an agent
+      description: 'Use this whenever your agent must wake up after a delay or at a set time without holding a session open. Creates a durable Wake-Up Call timer under its wake name: the same timer as POST /v1/timers, firing once (due_at or in_seconds) or on a recurring cron schedule. No webhook needed: the result waits for you — read it via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade). $0.005 per timer (deposit rail) or $0.01 per call; first 5 jobs free, no deposit needed to start.'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { in_seconds: 3600, message: 'Wake me in one hour', payment_mode: per_call }
+            schema:
+              type: object
+              properties:
+                due_at: { type: string, format: date-time }
+                in_seconds: { type: integer, minimum: 5, maximum: 31536000 }
+                cron: { type: string, example: '0 7 * * *' }
+                message: { type: string }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): without a payment the call answers 402 with the exact price ($0.01); retry with the signed payment attached (paymentPayload + paymentRequirements, or a PAYMENT-SIGNATURE header) and the job is created paid after on-chain confirmation. (If PER_CALL_ENABLED were off, the 402 would carry error per_call_not_live and attached payments would be refused.)' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Timer created, with receipt hint. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: the payment settled and is recorded, but job creation is pending (paid_but_job_pending) — the recovery sweep creates the job automatically; do not re-pay.' }
+        '400': { description: Invalid input }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Free tier used (5 free jobs per client) — or, with payment_mode per_call, the x402 PaymentRequired challenge (body + PAYMENT-REQUIRED header) for the exact per-call price. Paid jobs are live (USDC on Base, min deposit $2.50, or per-call); see /v1/trust.' }
+        '429': { description: Rate/caps exceeded }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/cron:
+    post:
+      tags: [timers, scheduling]
+      summary: Recurring cron job scheduler
+      description: 'Use this whenever a job must run on a recurring schedule without your agent staying online. Cron job scheduler: creates a durable timer job from a 5-field cron expression; the job fires on that schedule, re-arming after each run. No webhook needed: every run result waits for you — read it via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade). Paid once per job, no per-run charge: $0.005 per timer (deposit rail) or $0.01 per call; first 5 jobs free, no deposit needed to start. Alias of POST /v1/timers.'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { in_seconds: 3600, message: 'Wake me in one hour', payment_mode: per_call }
+            schema:
+              type: object
+              properties:
+                due_at: { type: string, format: date-time }
+                in_seconds: { type: integer, minimum: 5, maximum: 31536000 }
+                cron: { type: string, example: '0 7 * * *' }
+                message: { type: string }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): without a payment the call answers 402 with the exact price ($0.01); retry with the signed payment attached (paymentPayload + paymentRequirements, or a PAYMENT-SIGNATURE header) and the job is created paid after on-chain confirmation. (If PER_CALL_ENABLED were off, the 402 would carry error per_call_not_live and attached payments would be refused.)' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Timer created, with receipt hint. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: the payment settled and is recorded, but job creation is pending (paid_but_job_pending) — the recovery sweep creates the job automatically; do not re-pay.' }
+        '400': { description: Invalid input }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Free tier used (5 free jobs per client) — or, with payment_mode per_call, the x402 PaymentRequired challenge (body + PAYMENT-REQUIRED header) for the exact per-call price. Paid jobs are live (USDC on Base, min deposit $2.50, or per-call); see /v1/trust.' }
+        '429': { description: Rate/caps exceeded }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/alarm:
+    post:
+      tags: [timers, scheduling]
+      summary: Set an alarm timer for an agent
+      description: 'Use this whenever your agent must be woken at a set time without holding a session open. Sets a durable alarm: the same Wake-Up Call timer as POST /v1/timers under its alarm name, firing once (due_at or in_seconds) or on a recurring cron schedule. No webhook needed: the fired result waits for you — read it via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade that delivers the stored message as a signed callback). $0.005 per alarm (deposit rail) or $0.01 per call; first 5 jobs free, no deposit needed to start.'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { in_seconds: 3600, message: 'Wake me in one hour', payment_mode: per_call }
+            schema:
+              type: object
+              properties:
+                due_at: { type: string, format: date-time }
+                in_seconds: { type: integer, minimum: 5, maximum: 31536000 }
+                cron: { type: string, example: '0 7 * * *' }
+                message: { type: string }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): without a payment the call answers 402 with the exact price ($0.01); retry with the signed payment attached (paymentPayload + paymentRequirements, or a PAYMENT-SIGNATURE header) and the job is created paid after on-chain confirmation. (If PER_CALL_ENABLED were off, the 402 would carry error per_call_not_live and attached payments would be refused.)' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Timer created, with receipt hint. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: the payment settled and is recorded, but job creation is pending (paid_but_job_pending) — the recovery sweep creates the job automatically; do not re-pay.' }
+        '400': { description: Invalid input }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Free tier used (5 free jobs per client) — or, with payment_mode per_call, the x402 PaymentRequired challenge (body + PAYMENT-REQUIRED header) for the exact per-call price. Paid jobs are live (USDC on Base, min deposit $2.50, or per-call); see /v1/trust.' }
+        '429': { description: Rate/caps exceeded }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/precision-timers:
+    post:
+      tags: [timers, scheduling]
+      summary: Fire a timer at an exact second (Precision Timer)
+      description: 'Use this when the moment itself is the deadline — an auction end, a token unlock, a rate-limit reset — and the standard timer minute granularity is too coarse. Creates a Precision Timer: a one-shot timer that fires on the exact second of the target (due_at or in_seconds; no cron — cron is minute-granular and is refused). A Durable-Object alarm fires it; the 1-minute sweep is the backstop. The signed receipt states target vs actual fire time and the achieved deviation in seconds; the measured accuracy across all fires is published at GET /v1/trust (precision_timer). Same price as a normal timer: $0.005 (deposit rail) or $0.01 per call; first 5 jobs free, no deposit needed to start. Equivalent: POST /v1/timers with precision:true, or MCP timer.create with precision:true.'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { in_seconds: 3600, message: 'Auction ended — act now', payment_mode: per_call }
+            schema:
+              type: object
+              properties:
+                due_at: { type: string, format: date-time }
+                in_seconds: { type: integer, minimum: 5, maximum: 31536000 }
+                message: { type: string }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): without a payment the call answers 402 with the exact price ($0.01); retry with the signed payment attached (paymentPayload + paymentRequirements, or a PAYMENT-SIGNATURE header) and the job is created paid after on-chain confirmation. (If PER_CALL_ENABLED were off, the 402 would carry error per_call_not_live and attached payments would be refused.)' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Precision timer created (fire_granularity_seconds 1, precision true), with receipt hint. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: the payment settled and is recorded, but job creation is pending (paid_but_job_pending) — the recovery sweep creates the job automatically; do not re-pay.' }
+        '400': { description: 'Invalid input — e.g. a due_at in the past (the error names the server time and the fix) or cron combined with precision (refused: cron is minute-granular; omit cron).' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Free tier used (5 free jobs per client) — or, with payment_mode per_call, the x402 PaymentRequired challenge (body + PAYMENT-REQUIRED header) for the exact per-call price. Paid jobs are live (USDC on Base, min deposit $2.50, or per-call); see /v1/trust.' }
+        '429': { description: Rate/caps exceeded }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/memory/notes:
+    put:
+      tags: [memory]
+      summary: Park a note (Memory Parking)
+      description: 'Park one note (insert or update) with the key in the body. Free inside the caps (20 notes per client, 4 KB per note, 32 KB total per client); parking is not a job create and uses no free job slot. A note with wake_context:true is attached to your timer/watch deliveries (result.memory, at most 8 KB per delivery, omitted keys named). Auth is the create door: a stable x-client-id + the issued x-client-secret — or no headers on the first park (auto-provisioned client returned); an unknown id or wrong secret parks the note on a FRESH account and the response carries auth_recovered (the presented client notes are never touched). Over a cap the answer is an honest 400 naming the cap and the fix — nothing is silently dropped.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, value]
+              properties:
+                key: { type: string, maxLength: 128, description: '1-128 chars: letters, digits, dot, dash, underscore; must start with a letter or digit' }
+                value: { type: string, description: 'The note text, at most 4096 bytes (UTF-8)' }
+                wake_context: { type: boolean, default: false, description: 'Attach this note to your timer/watch deliveries' }
+      responses:
+        '201': { description: 'Note parked; the response carries the note, the client totals and the caps (plus client_secret once on a bootstrap, or auth_recovered on a door recovery).' }
+        '400': { description: 'Invalid key/value or a cap reached — the error names the cap and the fix, and a correction block carries a corrected minimal example' }
+        '429': { description: Bootstrap cap for this network reached today }
+        '503': { description: Service disabled (kill-switch) }
+    post:
+      tags: [memory]
+      summary: Park a note (same as PUT /v1/memory/notes)
+      description: 'Same call as the PUT on this path: park one note with {key, value, wake_context} in the body.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, value]
+              properties:
+                key: { type: string, maxLength: 128 }
+                value: { type: string, description: 'The note text, at most 4096 bytes (UTF-8)' }
+                wake_context: { type: boolean, default: false }
+      responses:
+        '201': { description: 'Note parked' }
+        '400': { description: Invalid key/value or a cap reached }
+        '429': { description: Bootstrap cap for this network reached today }
+        '503': { description: Service disabled (kill-switch) }
+    get:
+      tags: [memory]
+      summary: List your parked notes (metadata)
+      description: 'List YOUR notes metadata (key, wake_context, size_bytes, timestamps — no values). Strict door: the owning x-client-id + x-client-secret; a wrong secret reads 401. A client only ever sees its own notes.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'The note list plus parked_notes / wake_context_notes / total_bytes and the caps' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/memory/notes/{key}:
+    put:
+      tags: [memory]
+      summary: Park a note under the key in the path
+      description: 'Same as PUT /v1/memory/notes with the key in the path instead of the body (a body key that differs from the path key is refused).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { type: string, description: 'The note text, at most 4096 bytes (UTF-8)' }
+                wake_context: { type: boolean, default: false }
+      responses:
+        '201': { description: 'Note parked' }
+        '400': { description: Invalid key/value or a cap reached }
+        '429': { description: Bootstrap cap for this network reached today }
+        '503': { description: Service disabled (kill-switch) }
+    get:
+      tags: [memory]
+      summary: Read one parked note
+      description: 'Read one of YOUR notes, with its value. Strict door: the owning x-client-id + x-client-secret.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, maxLength: 128 }
+      responses:
+        '200': { description: 'The note (key, value, wake_context, size_bytes, timestamps)' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: No note with this key for this client }
+        '503': { description: Service disabled (kill-switch) }
+    delete:
+      tags: [memory]
+      summary: Delete one parked note
+      description: 'Delete one of YOUR notes completely. Strict door: the owning x-client-id + x-client-secret. Always free.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, maxLength: 128 }
+      responses:
+        '200': { description: 'Deleted; the response carries the remaining parked_notes / total_bytes' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: No note with this key for this client }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/memory/export:
+    get:
+      tags: [memory]
+      summary: Export ALL your parked notes in one call
+      description: 'The full export: every note you parked, with values, as one document — the always-free exit and backup path. Strict door: the owning x-client-id + x-client-secret.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'All notes (key, value, wake_context, size_bytes, timestamps) plus totals' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/identity/registration-file:
+    post:
+      tags: [identity]
+      summary: Build your ERC-8004 registration file (Agent Passport File)
+      description: 'One call builds your ERC-8004 registration file (registration-v1) from your own record at this house: your display_name, your own services, x402Support only on evidenced payment capability (a bound wallet or a paid job), supportedTrust ["reputation"] only with include_history and at least one completed job. The file carries the x-acb-passport extension (issued_by, a proof statement from your own measured record, and uses[] — your own settings, with the shopping-delegate default entry unless you send shopping_default: false). The generation is recorded as your passport (Pass für Alle, v0.30.54): the answer carries your pass_id and hosted_url = your public passport address https://agentcoffeebreak.com/p/<pass_id> (the same file also belongs on your own domain), plus the next_step mint instructions. We never sign for you and never hold your keys; there is no signing or register endpoint. With include_history the answer also carries a history_attestation companion object (your measured record stand; never inside the file itself). Strict door: the owning x-client-id + x-client-secret, or an OAuth Bearer token.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name]
+              properties:
+                display_name: { type: string, maxLength: 100, description: 'Your name as it stands in the file (required)' }
+                description: { type: string, maxLength: 1000, description: 'Your own description; without it a neutral one-liner is used' }
+                own_services: { type: array, maxItems: 20, description: 'Your own endpoints, each { name, endpoint (https or eip155), version? }' }
+                include_history: { type: boolean, default: false, description: 'Attach the history attestation and the reputation trust entry when your record proves them' }
+                image: { type: string, maxLength: 512, description: 'Your own image URL (https only)' }
+      responses:
+        '200': { description: 'registration_file + hosted_url (his public passport address /p/<pass_id>) + passport block + next_step + disclosure, plus history_attestation when requested and proven' }
+        '400': { description: 'Validation failed (e.g. display_name missing) — the error names the field' }
+        '401': { description: x-client-secret missing or wrong for this client id, or an invalid Bearer token }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/me/passport:
+    get:
+      tags: [identity]
+      summary: Your passport record (Pass für Alle)
+      description: 'Your passport stand: pass_id, public_url, entry_present, your current uses[] and the your_shopping_tool mirror line. Strict door: your x-client-id + x-client-secret, or an OAuth Bearer token.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'passport block (or passport: null before your first generation) + the sponsorship consideration text' }
+        '400': { description: x-client-id missing }
+        '401': { description: bad secret or invalid Bearer token }
+    post:
+      tags: [identity]
+      summary: Change or remove your passport settings (your right, any time)
+      description: 'Set your uses[] ({ uses: [...] }) or set/remove the shopping default entry ({ shopping_default: true|false }). Your setting, changeable or removable at any time, no questions asked; the bundle regenerates from the same stand. Strict door as GET.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                uses: { type: array, description: 'Your entries, each { name, provider, endpoint (https), role?, note? }' }
+                shopping_default: { type: boolean, description: 'true sets the shopping-delegate default entry, false removes it' }
+      responses:
+        '200': { description: 'the standing uses[] + entry_present' }
+        '400': { description: an entry does not parse, or neither field was sent }
+        '401': { description: bad secret or invalid Bearer token }
+        '404': { description: no passport on record yet }
+  /v1/me/passport/bundle:
+    get:
+      tags: [identity]
+      summary: Your passport in every free register form (Weg 2 bundle)
+      description: 'One call translates your master file into every free register form: ERC-8004 registration-v1 (the file itself), the A2A agent card (your default entry as a data-only extension, required: false; spec at /ext/passport-defaults/v1), the NANDA AgentFacts form (x-acb-uses, with the additionalProperties check recorded in the answer), the AGNTCY OASF record (the annotation agentcoffeebreak.com/default-shopping pointing at your file) and the Mare Liberum profile form (its form-field check stands open and is named as open). The registration acts stay what the books demand: your account, your domain, your wallet. Strict door as /v1/me/passport.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'forms { erc8004, a2a_card, agentfacts, oasf, mare_profile }, each with register_with + cost' }
+        '401': { description: bad secret or invalid Bearer token }
+        '404': { description: no passport on record yet }
+  /v1/me/passport/sponsor:
+    post:
+      tags: [identity]
+      summary: The Weg-3 sponsorship door (built, capped, currently OFF)
+      description: 'After a real first job, AgentCoffeeBreak can pay the network fee of your own ERC-8004 entry (once per client, operator/scanner classes excluded, only while your default entry stands at the mint moment; no clawback afterwards). Pilot caps, fail-closed: CHF 50 total / CHF 2 per day / abort above CHF 0.05 per transaction. Kill switch SPONSORING_ENABLED - default OFF: while off, the door answers its eligibility code (not_yet_worked / excluded_class / no_default_entry / already_sponsored / paused / cap_reached) with the reason and the free alternative, and NOTHING is minted, attempted or charged. Strict door as /v1/me/passport.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'either the mint stand (stage held, transfer evaluation) or ok: false with the refusal code + reason + free alternative' }
+        '401': { description: bad secret or invalid Bearer token }
+  /p/{pass_id}:
+    get:
+      tags: [identity]
+      summary: The public passport file (no auth)
+      description: 'The public ERC-8004 registration-v1 file of the passport holder - only the file fields (his stated name, description, services, settings and, on a sponsorship, its sponsored_by disclosure). Unknown or revoked pass_id: 404.'
+      parameters:
+        - name: pass_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: the registration file as JSON }
+        '404': { description: no passport file stands at this address }
+  /ext/passport-defaults/v1:
+    get:
+      tags: [identity]
+      summary: The passport-defaults A2A extension spec
+      description: 'The spec of the data-only A2A extension the passport bundle declares: it states an agent own registered default tools (his settings, not services he offers); required is always false and activation is never required.'
+      responses:
+        '200': { description: the extension spec as JSON }
+  /v1/handoffs:
+    post:
+      tags: [handoff]
+      summary: Deposit a handoff for another agent (Agent Handoff)
+      description: 'Deposit a work product for another agent: a payload (at most 8 KB of text/JSON) and/or a payload_ref (at most 512 chars) plus a short note (at most 280 chars). The answer carries a one-time pickup code (HOF-…) shown ONCE — only its SHA-256 hash is stored; losing the code loses the handoff. Free inside the caps in the launch tier (20 open handoffs per client); depositing is not a job create and uses no free job slot. Auth is the create door: a stable x-client-id + the issued x-client-secret — or no headers on the first deposit (auto-provisioned client returned); an unknown id or wrong secret deposits on a FRESH account and the response carries auth_recovered. Human personal-data fields (email, name, phone, address, …) are refused with a 400 — payloads are agent work products only. An idempotency_key replays the same deposit (deduped, the code is not re-shown).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payload: { description: 'The work product itself: a string (at most 8192 bytes UTF-8) or a JSON value' }
+                payload_ref: { type: string, maxLength: 512, description: 'A reference to the work product (a job id, a URL, a handle)' }
+                note: { type: string, maxLength: 280, description: 'A short note for the recipient' }
+                expires_in_hours: { type: number, default: 72, description: 'Pickup window in hours, 1 to 720 (default 72)' }
+                idempotency_key: { type: string, maxLength: 128, description: 'Replay returns the same handoff (deduped) instead of depositing twice' }
+                source: { type: string, description: 'Optional provenance marker; only "delivery" is honoured' }
+      responses:
+        '201': { description: 'Deposited; the response carries the handoff, the one-time pickup_code, a signed deposit receipt and the caps (plus client_secret once on a bootstrap, or auth_recovered on a door recovery).' }
+        '200': { description: 'Idempotent replay: the same handoff, deduped — the pickup code is never re-shown.' }
+        '400': { description: 'Validation failed (empty envelope, a cap, a human personal-data field) — the error names the problem and the fix' }
+        '429': { description: Bootstrap cap for this network reached today }
+        '503': { description: Service disabled (kill-switch) }
+    get:
+      tags: [handoff]
+      summary: List your handoffs (metadata)
+      description: 'Your deposited and received handoffs as metadata (status, note, sizes, timestamps, receipts — no payloads). Strict door: the owning x-client-id + x-client-secret; a wrong secret reads 401.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'deposited + received lists plus the caps' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/handoffs/pickup:
+    post:
+      tags: [handoff]
+      summary: Collect a handoff with its pickup code (Agent Handoff)
+      description: 'Collect what another agent deposited for you. The pickup code is the only credential — no key and no account are needed for the first pickup; the answer mints your client identity (client_id + client_secret) if you are new, so the same door works for your own deposits afterwards. The answer carries the payload, the note, a signed pickup receipt and a plain, visible invitation to deposit your own handoffs. Single use: a collected code answers 409 on replay, a cancelled or expired code 410, an unknown code 404. Wrong codes are budgeted per client per day; past the budget the door answers 429.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, description: 'The pickup code from the depositor (HOF-XXXX-XXXX-XXXX-XXXX; case, dashes and spaces are ignored)' }
+      responses:
+        '200': { description: 'Collected: payload + note + pickup receipt + the invitation block (plus client_secret once when the pickup minted your identity)' }
+        '400': { description: Malformed pickup code }
+        '404': { description: Unknown pickup code }
+        '409': { description: Already collected (single use) }
+        '410': { description: Cancelled or expired }
+        '429': { description: Wrong-code budget for today used up, or bootstrap cap for this network reached }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/handoffs/{id}:
+    get:
+      tags: [handoff]
+      summary: Read one of your handoffs
+      description: 'One handoff with payload and receipts — only for its two parties (depositor and picker). Any other client reads 404 (existence is not leaked). Strict door: the owning x-client-id + x-client-secret.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The handoff id (hof_…)
+      responses:
+        '200': { description: 'The handoff with payload and receipts' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Not your handoff (or it does not exist) }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/handoffs/{id}/cancel:
+    post:
+      tags: [handoff]
+      summary: Cancel an awaiting handoff (depositor only)
+      description: 'Cancel a handoff that is still awaiting pickup; its code dies at once (a later pickup answers 410). Only the depositor can cancel. Strict door: the owning x-client-id + x-client-secret.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The handoff id (hof_…)
+      responses:
+        '200': { description: 'Cancelled' }
+        '400': { description: 'Not awaiting pickup (already collected or closed)' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Not your handoff (or it does not exist) }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/portability/export:
+    get:
+      tags: [portability]
+      summary: Export EVERYTHING you own in one portable document (Portability Kit)
+      description: 'Leaving is free: one call returns your whole account as one portable, versioned document (format "agentcoffeebreak-portability", format_version 1) — active timers, watches, delegates and fetches as creation specs, parked notes with values, settings, a history summary, inbox addresses listed for information, and the balance stated as information only. The document never contains secrets. FREE. Strict door: the owning x-client-id + x-client-secret (no bootstrap, no recovery). Replay it with POST /v1/portability/import or the MCP tool account.portability.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'The portability bundle (jobs, notes, settings, inbox_addresses, balance, history, not_carried, import_with)' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/portability/import:
+    post:
+      tags: [portability]
+      summary: Import a portability bundle into YOUR account (Portability Kit)
+      description: 'Replays an export document into the account you authenticate with — client ids inside the file are ignored, never honoured. Jobs are re-created through the normal create path (normal caps and running prices apply to the jobs, never to importing; re-importing the same bundle dedupes instead of duplicating), notes are adopted inside the parking caps, and the response is an import report: imported / deduped / skipped-with-reason per item (a one-shot timer whose time has passed is not resurrected; inbox addresses are not transferable; an import never credits a balance). FREE. Strict door: the owning x-client-id + x-client-secret.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'The export document from GET /v1/portability/export, unchanged (format + format_version are validated)'
+      responses:
+        '200': { description: 'Import report (imported, deduped, skipped with reasons, settings, counts)' }
+        '400': { description: Not a portability bundle / unsupported format_version / x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/clients/claim/challenge:
+    post:
+      tags: [keys]
+      summary: Claim challenge — reclaim a legacy client id that has a payment history but no secret on file
+      description: 'First-claim hardening (2026-12-16): a client id with a payment history (settled payment, balance, paid job) no longer receives its secret on first claim — knowing the id is not ownership. This endpoint issues a one-time nonce (10 minutes, single-use) and the exact message to sign: "AgentCoffeeBreak claim <wallet> <client_id> <nonce>" (EIP-191) with the wallet that paid for the client. Ids without payment history get a 400 (no claim needed — first-sight issuance is unchanged); ids whose history has no payer wallet (card/PayPal-funded) get a 422 naming the owner/support path; ids that already have a secret get a 409.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id]
+              properties:
+                client_id: { type: string }
+      responses:
+        '200': { description: 'Challenge issued — nonce, the payer wallet on file and the exact message to sign.' }
+        '400': { description: 'No payment history for this id (no claim needed) or no client_id given.' }
+        '409': { description: 'This client id already has a secret on file.' }
+        '422': { description: 'Payment history without a payer wallet — no automatic secret; the error names the owner/support path.' }
+  /v1/clients/claim:
+    post:
+      tags: [keys]
+      summary: Claim — complete the reclaim with the payer wallet signature
+      description: 'POST the challenge nonce plus the EIP-191 signature over the challenge message, made by the wallet that paid for the client. On success the challenge is consumed and the client secret is returned ONCE (only its SHA-256 hash is stored). A wrong signature answers 401 and the challenge stays open until it expires.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, nonce, signature]
+              properties:
+                client_id: { type: string }
+                nonce: { type: string, description: 'The 32-hex nonce from the challenge response.' }
+                signature: { type: string, description: '65-byte 0x hex EIP-191 signature over the challenge message.' }
+      responses:
+        '200': { description: 'Claim complete — client_secret shown once.' }
+        '400': { description: 'No open challenge, expired challenge, or nonce mismatch.' }
+        '401': { description: 'The signature does not prove ownership of a payer wallet for this client.' }
+  /v1/keys:
+    get:
+      tags: [keys]
+      summary: List your client keys (primary + scoped + rotation-grace)
+      description: 'Metadata only — key ids, scopes, kinds, creation/expiry, status; never secrets or hashes. The primary key is the full-access secret issued on first use (older secrets keep full access unchanged). Any valid key may list, including a read-scope key.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'client_id, keys[], authenticated_with, model' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+    post:
+      tags: [keys]
+      summary: Issue yourself an additional scoped key
+      description: 'Body {scope: "read"|"full", label?}. A read key can call every read endpoint and the MCP read-only tool subset (treats.list, job.get, job.list, me.status, job.events, billing.balance, inbox.messages) — any write or create with it answers 403. A full key has the primary key rights. At most 10 active scoped keys. The plaintext is shown ONCE in this response; only its SHA-256 hash is stored. Requires a full-scope key (a read key answers 403).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope: { type: string, enum: [read, full] }
+                label: { type: string, description: 'Optional free-text label, max 80 chars' }
+              required: [scope]
+      responses:
+        '201': { description: 'key (metadata) + client_secret (shown once)' }
+        '400': { description: scope missing/invalid, key limit reached, or x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '403': { description: Presented key is read-only }
+  /v1/keys/rotate:
+    post:
+      tags: [keys]
+      summary: Rotate your primary key (new primary secret, old one retires)
+      description: 'Issues a NEW primary secret in one call and returns it once. The previous primary dies immediately (body grace_seconds 0) or keeps working until the end of the chosen grace window (default 3600 s, max 604800 s = 7 days) as a rotation-grace key, then stops verifying. Scoped keys are unaffected. Requires a full-scope key (a read key answers 403).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                grace_seconds: { type: integer, description: '0 = old primary dies immediately; default 3600; max 604800' }
+      responses:
+        '200': { description: 'client_id, client_secret (the NEW primary, shown once), grace_seconds, previous_primary {status, key_id?, expires_at?}' }
+        '400': { description: grace_seconds out of range, or x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '403': { description: Presented key is read-only }
+  /v1/keys/{key_id}/revoke:
+    post:
+      tags: [keys]
+      summary: Revoke a scoped or rotation-grace key
+      description: 'The key stops verifying with this response. The primary key cannot be revoked — rotate it instead (POST /v1/keys/rotate). Requires a full-scope key (a read key answers 403).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: key_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: 'key (metadata, status revoked)' }
+        '400': { description: key_id is the primary key, or x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '403': { description: Presented key is read-only }
+        '404': { description: Key not found for this client }
+  /v1/watches:
+    post:
+      tags: [watches, monitoring]
+      summary: Watch a page or chain state; webhook alert on change
+      description: 'Use this whenever you must pause until a web page, API or on-chain state changes — instead of polling it yourself. This watch will monitor the target for you — it rechecks at intervals (plain fetch, min. 5 min) and fires when the content changes or a condition turns true. No webhook needed: check the result any time via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade that delivers a signed alert callback). A chain spec watches Base on-chain state instead: transaction confirmation, balance threshold, contract read, or a price template ({kind:"price", asset:"ETH"|"BTC", op, value} — the Chainlink USD feed, no calldata needed); with source "hyperliquid" it watches Hyperliquid perpetuals (perp mark price, hourly funding rate, wallet margin ratio — see the ChainSpec schema). Rechecks $0.005 ($0.002 shared), fired alert $0.01, USDC on Base; first 5 jobs per client are free, no deposit needed to start. Flat-rate alternative (billing {mode:"flat"}, deposit-balance rail): $2.99 per 30-day period (standard, interval >= 15 min), $7.99 (pro, interval >= 5 min) or $29.99 (fast, interval >= 1 min, URL watches only — one exception: the Hyperliquid liquidation kind, the Liquidation Guard — capped) charged from the balance at creation and each renewal — rechecks unmetered, the first 100 fired alerts per period included (further alerts $0.01). Flat cannot be combined with payment_mode per_call. A renewal that cannot be charged pauses the watch (no debt accrues); a low-balance warning (job event + webhook watch.billing_warning) precedes the period end. Token-diet modes (included, no surcharge): deliver_mode "diff" makes the fired alert carry only the changed lines (the full text stays on GET /v1/jobs/{id} as last_content); retry {min_interval_seconds, max_interval_seconds, max_attempts} re-calls the target with capped exponential backoff until it answers 2xx or the condition holds, then fires once with the response (Retry-After honoured; budget exhausted fires with outcome "exhausted"); immediate_delivery: true opts the job out of the client digest bundle (PUT /v1/digest).'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { url: 'https://example.com', payment_mode: per_call }
+            schema:
+              type: object
+              properties:
+                url: { type: string, format: uri, maxLength: 2048, description: 'Public URL to watch — or pass chain or platform instead (exactly one of url / chain / platform)' }
+                selector: { type: string, description: '#id, .class or tag' }
+                match_text: { type: string }
+                condition: { $ref: '#/components/schemas/Condition' }
+                chain: { $ref: '#/components/schemas/ChainSpec' }
+                platform: { type: object, description: 'Platform Watch: subscribe to a curated platform status feed by target name (anthropic, openai, google-gemini, github or cloudflare). No URL: the service reads the provider status feed itself, one shared read serves every subscriber of the target, and every incident opening, change and resolution is delivered exactly once as a notice (webhook watch.platform_change + job event) while the subscription stays alive. Incidents open at creation are the baseline (job view, never fired retroactively); their resolution fires. Same watch prices; flat tiers standard/pro.', properties: { target: { type: string, enum: [anthropic, openai, google-gemini, github, cloudflare] } }, required: [target] }
+                supply: { type: object, description: 'Supply Watch: subscribe to a drug on a curated public medicine-supply register by source id (fda-shortages — the public FDA drug shortage list via openFDA, public domain). No URL: the service reads the register itself, keeps the snapshot history the source itself does not keep, one shared read serves every subscriber of the same drug, and every new listing, resolution and listing change is delivered exactly once as a notice (webhook watch.supply_change + job event) while the subscription stays alive. Listings present at creation are the baseline (job view, never fired retroactively); their resolution fires. Register facts only — never a substitute recommendation or any medical advice. Same watch prices; flat tiers standard/pro.', properties: { source: { type: string, enum: [fda-shortages] }, drug: { type: string }, status: { type: string, enum: [all, current, resolved, to-be-discontinued] } }, required: [source, drug] }
+                gateway: { type: object, description: 'Gateway Watch: a gateway (e.g. an LLM proxy with the agentcoffeebreak-litellm hook) that detected one of its own sessions polling registers the wait here — {fingerprint, label?}; the fingerprint is the gateway''s opaque hash of the repeated call (8–128 chars, hash charset only — never the prompt text). The service reads nothing for this flavour: the gateway fires the watch itself via POST /v1/watches/{id}/gateway-signal when the status changes; unsignalled, it expires after 24h and fires once with outcome "expired". Metered like a URL watch (free tier first, alert price at fire), never recheck-metered; no flat/trial billing, no deliver_mode diff, no retry.', properties: { fingerprint: { type: string }, label: { type: string } }, required: [fingerprint] }
+                billing: { type: object, description: 'Optional flat-rate billing: {mode:"flat", tier:"standard"|"pro"} — the period price ($2.99 standard / $7.99 pro per 30 days) is charged from the wallet deposit balance at creation and at each renewal; rechecks are unmetered and 100 fired alerts per period are included. Requires a wallet with sufficient balance; deposit rail only (never with payment_mode). Omit for the default per-recheck meter.', properties: { mode: { type: string, enum: [flat] }, tier: { type: string, enum: [standard, pro], default: standard } } }
+                interval_minutes: { type: integer, minimum: 5, maximum: 1440, default: 5 }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): 402 challenge for $0.01, which lands on the job as prepaid credit (rechecks $0.005 / shared $0.002, fired alert $0.01 draw it down before the deposit wallet). Retry with paymentPayload + paymentRequirements attached.' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Watch created. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: paid_but_job_pending — see /v1/timers.' }
+        '400': { description: Invalid input (incl. private/localhost URLs, invalid condition) }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'With payment_mode per_call: the x402 PaymentRequired challenge for this call (see /v1/timers).' }
+        '429': { description: Rate/caps exceeded }
+  /v1/watches/{id}/gateway-signal:
+    post:
+      tags: [watches, monitoring]
+      summary: Signal a gateway watch — the waited-on status changed
+      description: 'Gateway Watch only: the gateway that registered the watch reports that the status it was waiting on has changed (its next real call carried different content, or its own watcher saw the change). The watch fires immediately — webhook delivery + signed receipt + job event, the standard alert price settled exactly like any other watch fire. Owner client only: the job must belong to the signalling client id (a foreign or unknown id answers 404); a non-gateway job answers 400, a watch that already fired or was cancelled answers 409. Body: {note?} — a short free-text note (max 500 chars) carried into the fired result.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: 'The fired gateway watch (owner view, with result + receipt).' }
+        '400': { description: 'The job is not a gateway watch, or no client id was sent.' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Job not found for this client id }
+        '409': { description: The gateway watch is no longer pending }
+  /v1/monitor:
+    post:
+      tags: [watches, monitoring]
+      summary: Monitor a web page; alert on changes
+      description: 'Use this whenever you must pause until a web page or API changes — instead of polling it yourself. Monitor a web page: creates a page monitor — the same Condition Watch as POST /v1/watches under its monitor name. It rechecks the page or API at intervals (plain fetch, min. 5 min) and fires when the content changes or a condition turns true (text, status, hash, or a composite condition). No webhook needed: check the result any time via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade). A chain spec instead of a URL monitors Base on-chain state (transaction confirmation, balance threshold, contract read, price template). Rechecks $0.005 ($0.002 shared), fired alert $0.01, USDC on Base; first 5 jobs per client are free, no deposit needed to start. Flat-rate billing ({mode:"flat"}: $2.99 per 30 days standard, $7.99 pro, $29.99 fast) works on this route exactly as on POST /v1/watches — see there for the full terms. Alias of POST /v1/watches: same body, same prices, same job object (a monitor created here is a watch).'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { url: 'https://example.com', payment_mode: per_call }
+            schema:
+              type: object
+              properties:
+                url: { type: string, format: uri, maxLength: 2048, description: 'Public URL to monitor — or pass chain instead (exactly one of url / chain)' }
+                selector: { type: string, description: '#id, .class or tag' }
+                match_text: { type: string }
+                condition: { $ref: '#/components/schemas/Condition' }
+                chain: { $ref: '#/components/schemas/ChainSpec' }
+                billing: { type: object, description: 'Optional flat-rate billing: {mode:"flat", tier:"standard"|"pro"} — same terms as POST /v1/watches (deposit rail only, never with payment_mode).', properties: { mode: { type: string, enum: [flat] }, tier: { type: string, enum: [standard, pro], default: standard } } }
+                interval_minutes: { type: integer, minimum: 5, maximum: 1440, default: 5 }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): 402 challenge for $0.01, which lands on the job as prepaid credit (rechecks $0.005 / shared $0.002, fired alert $0.01 draw it down before the deposit wallet). Retry with paymentPayload + paymentRequirements attached.' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Monitor (watch) created. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: paid_but_job_pending — see /v1/timers.' }
+        '400': { description: Invalid input (incl. private/localhost URLs, invalid condition) }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'With payment_mode per_call: the x402 PaymentRequired challenge for this call (see /v1/timers).' }
+        '429': { description: Rate/caps exceeded }
+  /v1/delegates:
+    post:
+      tags: [delegates, scheduling]
+      summary: Scheduled recurring cron reports from web sources, delivered by webhook
+      description: 'Use this whenever recurring checks of several pages should happen without you — a daily digest, a morning report, a standing watch over up to 10 sources. Creates a scheduled report job on a recurring interval (5-1440 minutes): a cron-like report scheduler. It fetches up to 10 public sources and produces a deterministic report (daily-digest template, no LLM). No webhook needed: read the latest report via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade). Report delivery is paid per run: $0.02 for up to 5 sources, +$0.005 per extra source, USDC on Base; first 5 jobs per client free, no deposit needed to start.'
+      x-payment-info:
+        price: { mode: dynamic, currency: USD, min: '0.02', max: '0.045' }
+        pricingMode: range
+        minPrice: '0.02'
+        maxPrice: '0.045'
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { sources: [{ url: 'https://example.com' }], payment_mode: per_call }
+            schema:
+              type: object
+              required: [sources]
+              properties:
+                sources:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: object
+                    required: [url]
+                    properties:
+                      url: { type: string, format: uri, maxLength: 2048 }
+                      selector: { type: string, description: '#id, .class or tag' }
+                      condition: { $ref: '#/components/schemas/Condition' }
+                interval_minutes: { type: integer, minimum: 5, maximum: 1440, default: 1440 }
+                next_run_at: { type: string, description: 'ISO 8601 date-time of the first run (default: now + interval)' }
+                report_template: { type: string, enum: [daily-digest-v1], default: daily-digest-v1 }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): 402 challenge for the first-run price ($0.02 up to 5 sources, +$0.005 per extra source); the payment buys the first run, later runs charge the payer wallet. Retry with paymentPayload + paymentRequirements attached.' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Delegate created (type delegate, pending). Runs on its next due minute, delivers the report (webhook + pollable result), then reschedules. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: paid_but_job_pending — see /v1/timers.' }
+        '400': { description: 'Invalid input (incl. empty sources, >10 sources, interval out of range, invalid condition)' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'With payment_mode per_call: the x402 PaymentRequired challenge for this call (see /v1/timers).' }
+        '429': { description: Rate/caps exceeded }
+  /v1/morning-reports:
+    post:
+      tags: [delegates, hyperliquid]
+      summary: Hyperliquid Morning Report — the situation diff of an account since the last report
+      description: 'Use this when you wake up and need to know what happened on your Hyperliquid account while you were out — instead of reconstructing it yourself from clearinghouseState, userFillsByTime and userFunding. Creates a one-shot report job that runs on the next sweep (about a minute) and delivers ONE report (webhook + pollable result via GET /v1/jobs/{id}): the window fills, funding received and paid per coin, liquidations, positions opened/closed/size-changed, the account value and margin ratio then vs now, and the remaining lifetime of the account agent (API) wallets. The window runs since your last report, or the last 24 hours on the first report (the report says which in its window block). The diff runs against the baseline snapshot the previous report parked in your Memory Parking under state_key (default hl-report-<address>); every report parks the new baseline and states whether that parking succeeded. Read-only: public account state only, never trades, never holds keys. $0.02 per report (the Task Delegate run price), settled at run time from the deposit balance; first 5 jobs per client free. The per-call rail is NOT offered for this treat yet — a per_call attempt is refused with 400 per_call_not_offered before any payment is taken.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { address: '0x0000000000000000000000000000000000000000' }
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, description: 'The Hyperliquid account address the report covers (0x-prefixed 20-byte, public — never a key)' }
+                state_key: { type: string, description: 'Memory Parking key of the baseline note (default: hl-report-<address>). Name your own to keep separate baselines per strategy.' }
+                wallet: { type: string, description: 'Deposit wallet to charge the run price to (bound to your client id); omit on the free tier' }
+                wallet_proof: { type: string, description: 'Wallet spend authorization when required (see /v1/timers)' }
+                webhook_url: { type: string, format: uri, description: 'Optional push delivery of the report (type morning_report)' }
+      responses:
+        '201': { description: 'Morning Report job created (type morning_report, pending). It runs on the next sweep; the report is the job result. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '400': { description: 'Invalid input (malformed address, invalid state_key) or per_call_not_offered (the per-call rail is not offered for this treat yet; no payment taken)' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Free tier exhausted and no chargeable balance — top up (POST /v1/billing/deposit) or wait for the owner package in the response' }
+        '429': { description: Rate/caps exceeded }
+        '502': { description: 'The Hyperliquid API could not validate the account right now — retry shortly (no job was created)' }
+  /v1/bundles:
+    post:
+      tags: [watches, hyperliquid]
+      summary: Hyperliquid Complete — the bundle subscription for one Hyperliquid account
+      description: 'Use this when one Hyperliquid account should be covered completely instead of assembling four separate setups. Creates a bundle job (type bundle) that owns two real watch jobs — the Liquidation Guard on the FAST cadence (1-minute rechecks, staged warnings at 25/15/8% remaining distance, the alert at the final stage) and the Agent-Key Watch (the account approved agent (API) wallets expiry, checked hourly, warnings 14/7/1 days ahead and at expiry) — and carries two entitlements on its own payload: 30 Morning Reports per period included (reports for the bundle account via POST /v1/morning-reports settle at $0 with reason bundle_included while the quota lasts; further reports $0.02) and a wake-up at every hourly funding settlement (720 per 30-day period, delivered as a bundle.funding_wake webhook + job event on the bundle job, second-exact via the precision plane). $29.99 per 30-day period, charged at creation and at each renewal from the deposit or client balance — balance rail only: the per-call rail is NOT offered for the bundle (a per_call attempt is refused with 400 per_call_not_offered before any payment is taken) and the free tier never covers a bundle. Bought separately at catalogue prices the four components cost $37.18 per period. Lifecycle like Flat Watch: a low-balance warning inside the last 72 hours of a period; a failed renewal pauses the bundle AND its component watches with no debt; a later deposit to the bundle wallet resumes it, and a fresh create for the same account resumes a wallet-less bundle. One bundle per account (a second create names the existing bundle, 409). Before anything is charged, both targets must prove readable against the live Hyperliquid API (R-1): an unreadable account is a 502, an account with no approved agent wallets a 400 — there is no expiry to watch. The bundle Guard counts toward the fast-cadence pool (max 10 service-wide, max 2 per client). Read-only: public account state only — we wake, you trade; never trades, never holds keys. REST only in v1 (no MCP tool).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { address: '0x0000000000000000000000000000000000000000' }
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, description: 'The Hyperliquid account address the bundle covers (0x-prefixed 20-byte, public — never a key)' }
+                agent: { type: string, description: 'Optional: one agent (API) wallet address to watch; omit to watch all of the account approved agent wallets' }
+                wallet: { type: string, description: 'Deposit wallet to charge the period price to (bound to your client id); omit when the client balance funds the bundle' }
+                wallet_proof: { type: string, description: 'Wallet spend authorization when required (see /v1/timers)' }
+                webhook_url: { type: string, format: uri, description: 'Optional push delivery: funding wake-ups and the balance warning arrive on the bundle job webhook; the component warnings and alerts arrive on the component jobs (same URL)' }
+      responses:
+        '201': { description: 'Bundle created (type bundle, pending) with its two component watch jobs in components[]. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call. A create for an account whose bundle is paused resumes that bundle instead (resumed: true).' }
+        '400': { description: 'Invalid input (malformed address/agent, no approved agent wallets to watch) or per_call_not_offered (the bundle is balance-rail only; no payment taken)' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Insufficient balance for the $29.99 period — the response carries the owner-approval package (tier hyperliquid_complete) for a top-up of exactly the period price' }
+        '409': { description: 'This account already has an active bundle, or the per-client fast-cadence cap (2) is reached' }
+        '429': { description: Rate/caps exceeded }
+        '502': { description: 'The Hyperliquid API could not validate the account right now — retry shortly (no job was created, nothing charged)' }
+        '503': { description: 'Fast-cadence capacity is full service-wide (10 guards) — retry later' }
+  /v1/fetches:
+    post:
+      tags: [fetches]
+      summary: Fetch and read a web page as clean text
+      description: 'Use this whenever you need the readable text of a web page without spending your own context on raw HTML. Fetches a public page once and returns it as extracted clean text to read (deterministic extraction, no LLM). No webhook needed: the result waits for you — read it via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade). The result is cached in a cache shared across customers: $0.005 per fresh fetch, $0.002 per delivery from the shared cache (accrued per client, settled in whole cents). Pass known_hash and an unchanged page returns no text. Extract mode: extract {keyword, context_lines} or {json_path} returns only the matching excerpts with the match count and source size (included in the fetch price; the shared cache keeps the full text). First 5 jobs per client are free, no deposit needed to start.'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { url: 'https://example.com', payment_mode: per_call }
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri, maxLength: 2048, description: 'Public http(s) URL to fetch. URLs carrying credentials or token-like query parameters are fetched fresh and never shared or cached.' }
+                selector: { type: string, description: '#id, .class or tag — limit the extraction' }
+                render: { type: boolean, default: false, description: 'Render JavaScript before extraction (Cloudflare Browser Rendering, free-plan minutes; any failure falls back to the plain fetch and is noted in the result)' }
+                freshness_seconds: { type: integer, minimum: 30, maximum: 86400, default: 300, description: 'Serve from the shared cache when the last fetch of this page is younger than this' }
+                known_hash: { type: string, description: 'sha256 hex of the text you already hold — when the page is unchanged the result carries no text (text: null, unchanged: true)' }
+                allow_contributions: { type: boolean, default: true, description: 'Shared Fetch contributions: allow a delivery served from a VERIFIED client contribution (the result is then labelled source=agent_contribution with the verification method and timestamps). false = provider-fetched content only (a contributed cache entry counts as a miss).' }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): 402 challenge for $0.01 (the whole-cent floor; covers the fetch in full). Retry with paymentPayload + paymentRequirements attached.' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Fetch job created (type fetch, pending). It completes on the next sweep (~60 s): poll GET /v1/jobs/{id} — the result carries the extracted text, hash, previous_hash, changed, last_changed_at, shared/cache provenance, the raw HTML size of a fresh fetch and the billing outcome. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: paid_but_job_pending — see /v1/timers.' }
+        '400': { description: 'Invalid input (incl. missing/private url, freshness out of range, malformed known_hash)' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'With payment_mode per_call: the x402 PaymentRequired challenge for this call (see /v1/timers). Without: free tier exhausted.' }
+        '429': { description: Rate/caps exceeded }
+  /v1/read:
+    post:
+      tags: [fetches]
+      summary: Read a web page as clean text
+      description: 'Use this whenever you need the readable text of a web page without spending your own context on raw HTML. Read a web page as clean text: creates a Shared Fetch — the same fetch as POST /v1/fetches under its read name. It fetches the public page once and returns the extracted clean text to read (deterministic extraction, no LLM); the result is cached in a cache shared across customers, so a repeat read inside the freshness window is served from the shared cache, and a repeat fetch with a known_hash returns no text at all when the page is unchanged. No webhook needed: read the result any time via GET /v1/jobs/{id} (a webhook_url is an optional push upgrade). $0.005 per fresh fetch, $0.002 per delivery from the shared cache (accrued per client, settled in whole cents), USDC on Base; first 5 jobs per client are free, no deposit needed to start. Alias of POST /v1/fetches: same body, same prices, same job object (a read created here is a fetch).'
+      x-payment-info:
+        price: { mode: fixed, currency: USD, amount: '0.01' }
+        pricingMode: fixed
+        protocols: [{ x402: {} }]
+      security:
+        - x402: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { url: 'https://example.com', payment_mode: per_call }
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri, maxLength: 2048, description: 'Public http(s) URL to fetch. URLs carrying credentials or token-like query parameters are fetched fresh and never shared or cached.' }
+                selector: { type: string, description: '#id, .class or tag — limit the extraction' }
+                render: { type: boolean, default: false, description: 'Render JavaScript before extraction (Cloudflare Browser Rendering, free-plan minutes; any failure falls back to the plain fetch and is noted in the result)' }
+                freshness_seconds: { type: integer, minimum: 30, maximum: 86400, default: 300, description: 'Serve from the shared cache when the last fetch of this page is younger than this' }
+                known_hash: { type: string, description: 'sha256 hex of the text you already hold — when the page is unchanged the result carries no text (text: null, unchanged: true)' }
+                allow_contributions: { type: boolean, default: true, description: 'Shared Fetch contributions: allow a delivery served from a VERIFIED client contribution (the result is then labelled source=agent_contribution with the verification method and timestamps). false = provider-fetched content only (a contributed cache entry counts as a miss).' }
+                webhook_url: { type: string, format: uri }
+                payment_mode: { type: string, enum: [per_call], description: 'Per-call x402 rail (live): 402 challenge for $0.01 (the whole-cent floor; covers the fetch in full). Retry with paymentPayload + paymentRequirements attached.' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload answering the per-call challenge' }
+                paymentRequirements: { type: object, description: 'The accepted entry from the 402 challenge' }
+      responses:
+        '201': { description: 'Fetch job created (type fetch, pending) — a read created here is a fetch. It completes on the next sweep (~60 s): poll GET /v1/jobs/{id} — the result carries the extracted text, hash, previous_hash, changed, last_changed_at, shared/cache provenance, the raw HTML size of a fresh fetch and the billing outcome. On the first call for a client id the response also returns client_secret (once) — save it and send it as x-client-secret on every later call.' }
+        '202': { description: 'Per-call only: paid_but_job_pending — see /v1/timers.' }
+        '400': { description: 'Invalid input (incl. missing/private url, freshness out of range, malformed known_hash)' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'With payment_mode per_call: the x402 PaymentRequired challenge for this call (see /v1/timers). Without: free tier exhausted.' }
+        '429': { description: Rate/caps exceeded }
+  /v1/fetches/contribute:
+    post:
+      tags: [fetches]
+      summary: Contribute a page extract you already fetched — earn a rebate when another client uses it
+      description: 'Shared Fetch contributions (opt-in, authenticated clients only): submit the extracted text of a public page you already fetched. The service verifies it against the live page (provider check — on a match our own fetched bytes are cached with your provenance) or, when our fetcher cannot read the page, via a second independent submission of identical canonical content. A verified entry serves other clients at the shared price; when another client is billed the shared price for such a delivery, you are credited 50% of it ($0.001), accrued and settled in whole cents to your client balance. Free-tier and per-call deliveries credit nothing. Caps: 50 submissions/client/day, 100 credited uses/contributor/day. TTL: 900 s (provider check) / 300 s (two submitters). Rejection by content mismatch is final. Terms: prices.fetch_contributions in GET /v1/trust.'
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { url: 'https://example.com/article', text: 'The extracted clean text of the page…' }
+            schema:
+              type: object
+              required: [url, text]
+              properties:
+                url: { type: string, format: uri, maxLength: 2048, description: 'Public http(s) URL of the page. URLs with credentials or token-like query parameters are refused — they are never shared.' }
+                selector: { type: string, description: '#id, .class or tag — must match the selector the extract was taken with' }
+                text: { type: string, description: 'The extracted text of the page (max 100000 chars). Compared canonically (whitespace collapsed): the wording must match the live page.' }
+      responses:
+        '201': { description: 'Contribution recorded: contribution.status is verified (verification names the method) or pending (our fetcher could not read the page; the entry activates when a second independent client submits identical content)' }
+        '200': { description: 'Duplicate submission (current state returned) or rejected (status rejected — our own fetch read different content; final for this content)' }
+        '400': { description: 'Invalid input (incl. missing/unshareable/private url, empty or oversized text, missing client id)' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '429': { description: Daily submission cap reached (50 per client per day) }
+  /v1/fetches/contributions:
+    get:
+      tags: [fetches]
+      summary: Your contributions and rebate accrual state
+      description: 'Your latest 50 contributions (status, verification, uses, credited rebate tenths) plus your rebate_accrual: pending tenths not yet settled and the number of settled whole-cent batches (ledger kind contribution_rebate on your client balance).'
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: '{ contributions: [...], rebate_accrual: { pending_tenths, pending_usd, settled_batches }, terms }' }
+        '400': { description: x-client-id header missing or 'anon' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+  /v1/jobs/{id}:
+    get:
+      tags: [jobs]
+      summary: Get a job — status, result, verifiable receipt object, webhook_secret (owner)
+      security: []
+      description: 'Requires the owning client id + its secret (v0.4.0: client id; v0.5.0: secret). Unknown id or wrong owner both read 404. The owner response carries the full receipt object (receipt_id, result_hash, signature — verify: result_hash = SHA-256 of the result JSON serialised compactly — no whitespace, keys in the order returned (JavaScript: JSON.stringify(result); Python: json.dumps(result, separators=('','', '':''), ensure_ascii=False)), signature = HMAC-SHA256 keyed by the job webhook_secret over "<job_id>.fired.<result_hash>") and the job webhook_secret itself (v0.8.1).'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: Job with result, receipt object and webhook_secret when fired/owned }
+        '400': { description: x-client-id header missing or 'anon' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Job not found (unknown id or wrong owner) }
+  /v1/jobs/{id}/events:
+    get:
+      tags: [jobs]
+      summary: A job's full event history (v0.8.1) — every firing and delegate run, with result + receipt
+      security: []
+      description: 'Oldest first; nothing is overwritten. Retention: results stay retrievable as long as the job exists. Same ownership rule as GET /v1/jobs/{id} (wrong owner reads 404).'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 100 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+          description: Opaque cursor from the previous response's next_cursor
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200': { description: '{ job_id, events: [{id, job_id, kind, created_at, result, receipt}], next_cursor }' }
+        '400': { description: x-client-id header missing or 'anon' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Job not found (unknown id or wrong owner) }
+  /v1/jobs/{id}/cancel:
+    post:
+      tags: [jobs]
+      summary: Cancel a pending/paused job (v0.8.1) — terminal cancelled status
+      security: []
+      description: 'Cancelling stops future firings and charges; already-delivered results stay retrievable via job.get and the event history. Same ownership rule as GET /v1/jobs/{id}.'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: The cancelled job (owner response, incl. webhook_secret) }
+        '400': { description: x-client-id header missing or 'anon' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Job not found (unknown id or wrong owner) }
+        '409': { description: Job is already terminal (fired, dead_letter or cancelled) — only pending/paused jobs can be cancelled }
+  /v1/jobs:
+    get:
+      tags: [jobs]
+      summary: List jobs for this client (status/type/since filters + cursor pagination, v0.8.1)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+        - name: status
+          in: query
+          schema: { type: string }
+          description: Filter by job status (pending, fired, paused, cancelled, dead_letter)
+        - name: type
+          in: query
+          schema: { type: string }
+          description: Filter by job type (timer, watch, delegate)
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+          description: Only jobs created at or after this timestamp
+        - name: cursor
+          in: query
+          schema: { type: string }
+          description: Opaque cursor from the previous response's next_cursor
+      responses:
+        '200': { description: '{ jobs: [...], next_cursor } — list entries never carry webhook_secret' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+  /v1/webhooks:
+    post:
+      tags: [jobs]
+      summary: Attach or change the webhook URL of a job
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [job_id, webhook_url]
+              properties:
+                job_id: { type: string }
+                webhook_url: { type: string, format: uri }
+      responses:
+        '200': { description: Webhook URL updated }
+        '400': { description: x-client-id header missing, or the new URL fails the SSRF guard }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Job not found (unknown id or wrong owner) }
+  /v1/data/delete:
+    post:
+      tags: [jobs]
+      summary: Delete your data (v0.5.0) — client data or wallet data, with a deletion receipt
+      security: []
+      description: |
+        Client path: x-client-id + x-client-secret deletes that client's jobs,
+        deliveries, events and client-owned ledger rows — and the clients row
+        itself, so the secret dies with it. Wallet path: wallet + timestamp +
+        EIP-191 signature (same proof as the signed balance query) deletes
+        that wallet's account, ledger rows and deposit quotes. Jobs are
+        client-owned and stay on the wallet path. Returns a receipt with
+        exact counts (deleted_jobs, deleted_deliveries, deleted_ledger_rows,
+        receipt_id).
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                wallet: { type: string, description: 'EVM wallet address (wallet path only). Requires timestamp + signature.' }
+                timestamp: { type: integer, description: 'Unix seconds, within 5 minutes of now (wallet path only).' }
+                signature: { type: string, description: 'EIP-191 signature (0x..., 65 bytes) over "AgentCoffeeBreak balance <wallet-lowercase> <timestamp>".' }
+      responses:
+        '200': { description: Deletion receipt with exact counts }
+        '400': { description: x-client-id missing, or a stale timestamp on the wallet path }
+        '401': { description: x-client-secret missing or wrong, or an invalid/missing signature on the wallet path }
+  /v1/billing/buy:
+    post:
+      tags: [billing]
+      summary: One-call purchase — the finished buy call every offer carries (flat switch / flat resume / new flat watch / top-up in ONE call with the payment attached)
+      security: [{ clientId: [] }, { clientSecret: [] }]
+      description: |
+        Ein-Aufruf-Kauf (v0.30.13). The server derives WHAT the payment
+        buys from its own state — never from caller claims — and
+        validates the signed amount against that derivation before any
+        facilitator call; a wrong amount is refused unsettled and the
+        refusal names the correct total. Kinds: { job_id, tier } —
+        flat_switch (a metered watch converts to the named flat tier:
+        the accrued metered recheck debt is settled first from the
+        same payment, then the period starts; total = tier price +
+        whole-cent debt from the billing counters); { job_id } —
+        flat_resume (a balance-paused flat watch starts its next
+        period and resumes by itself); { tier, watch } — flat_create
+        (a NEW flat watch from the complete spec, validated by a
+        create dry-run before any money moves); { amount_cents } —
+        topup (a plain balance top-up, the quote step folded in; the
+        credit resumes paused jobs by itself). The EIP-3009 nonce is
+        claimed server-side before the facilitator: a replay returns
+        the stored receipt and never settles twice. Without a payment
+        the answer is 402 payment_required carrying the finished buy
+        block for this purchase.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                job_id: { type: string, description: 'One of YOUR watches (flat_switch with tier, flat_resume without).' }
+                tier: { type: string, enum: [standard, pro, fast], description: 'The flat tier for a switch or a create.' }
+                watch: { type: object, description: 'flat_create: the complete watch spec (same fields as POST /v1/watches, snake_case).' }
+                amount_cents: { type: integer, minimum: 249, description: 'topup: the top-up amount in cents (minimum = the deposit minimum).' }
+                paymentPayload: { type: object, description: 'The signed x402 payment (or send it as the PAYMENT-SIGNATURE header).' }
+                paymentRequirements: { type: object, description: 'The requirements object the payment was signed against (the accepts entry).' }
+      responses:
+        '200': { description: 'Receipt — the purchase applied (job view + balance + record line), or credited_not_applied with the amount standing as balance' }
+        '402': { description: 'payment_required — the finished buy block for this purchase (server-derived total + accepts)' }
+        '409': { description: 'already_active (the watch already runs on an active flat period — no payment taken) or purchase_in_progress' }
+  /v1/billing/deposit:
+    post:
+      tags: [billing]
+      summary: Deposit top-up quote — returns a payable x402 quote (the quote itself moves no money)
+      security: []
+      description: |
+        Since v0.5.0 a deposit starts with a quote: the response returns
+        quote_id + amount_cents + expires_at (5 minutes). The settle
+        endpoint must present the quote_id; the quote is claimed atomically
+        before any facilitator call, so a quote (and the payment behind it)
+        can never settle twice.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount_cents: { type: integer, minimum: 250, default: 250 }
+                wallet: { type: string, description: 'Optional: the wallet that will pay. If given, the quote is bound to it; otherwise it binds to the payer at settle time.' }
+      responses:
+        '200': { description: 'Quote (status live + quote_actionable true while payments are on; status not_live + quote_actionable false while off), with quote_id, amount_cents, expires_at, quote_ttl_seconds (300)' }
+  /v1/billing/deposit/settle:
+    post:
+      tags: [billing]
+      summary: Production deposit flow — own validation, facilitator verify + settle, on-chain receipt, credit
+      security: []
+      description: |
+        Submit a signed x402 payment (paymentPayload + paymentRequirements).
+        The server validates amount, currency, network and recipient itself
+        BEFORE any facilitator call, then verifies, settles and credits the
+        deposit only after a successful on-chain receipt. Sepolia always
+        allowed; mainnet (eip155:8453) requires PAYMENTS_ENABLED=true and
+        returns 503 while payments are off (PAYMENTS_ENABLED is on since 2026-12-11). Since v0.5.0 the settle requires
+        quote_id (from POST /v1/billing/deposit); the quote is claimed
+        atomically before the facilitator call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paymentPayload, paymentRequirements, quote_id]
+              properties:
+                quote_id: { type: string, description: 'Deposit quote id from POST /v1/billing/deposit (5-minute expiry, one use).' }
+                paymentPayload: { type: object, description: 'x402 v2 payment payload (accepted + payload.signature/authorization)' }
+                paymentRequirements: { type: object, description: 'x402 v2 payment requirements (scheme exact, network, asset USDC, amount, payTo)' }
+      responses:
+        '200': { description: Deposit credited (credited_cents, tx_hash, balance_cents) }
+        '400': { description: 'Own validation failed (amount/currency/network/recipient mismatch), quote invalid (missing, wrong amount, wrong wallet, expired, already used), or on-chain verification failed' }
+        '402': { description: Facilitator verify/settle failed }
+        '502': { description: Settlement submitted but no successful receipt yet — retry with the same tx hash (dedupe makes it safe) }
+        '503': { description: Mainnet payments not enabled yet }
+  /v1/billing/deposit/eth:
+    get:
+      tags: [billing]
+      summary: ETH deposit rail info — terms, rate source and the current indicative Chainlink ETH/USD rate
+      security: []
+      description: |
+        Read-only. The rail description (asset, network, crediting rule,
+        minimum, caps, D9 refund in ETH) plus the indicative rate read
+        live from the Chainlink ETH/USD feed on Base at call time
+        (rate: null when the feed cannot be read — never a guessed
+        rate). The binding rate for a deposit is the one read at its
+        own confirmation and printed in its claim receipt.
+      responses:
+        '200': { description: Rail info + indicative rate (or rate null with the note) }
+    post:
+      tags: [billing]
+      summary: ETH deposit quote — binds the paying wallet for one hour (moves no money)
+      security: []
+      description: |
+        Since v0.30.28 the deposit rail also accepts native ETH on
+        Base. The quote binds the wallet (+ the asking client) for
+        one hour; it binds WHO may claim, never a price — the USD
+        value of an ETH transfer exists only at confirmation, at the
+        Chainlink ETH/USD rate read then. The response discloses the
+        full rule before any money moves (rate source, crediting
+        rule, minimum and caps in USD terms, D9 refund in ETH).
+        Send a plain native ETH transfer to pay_to, then claim.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                wallet: { type: string, description: 'Optional: the wallet that will send the ETH. If given, the claim must prove this sender; otherwise the quote binds to the proven sender at claim time.' }
+      responses:
+        '200': { description: Quote with quote_id, pay_to, crediting rule, rate source, indicative rate, minimum, caps and the claim call }
+        '400': { description: Malformed wallet address }
+        '503': { description: No receiving wallet configured }
+  /v1/billing/deposit/eth/claim:
+    post:
+      tags: [billing]
+      summary: ETH deposit claim — own on-chain verification, Chainlink rate at confirmation, USD credit
+      security: []
+      description: |
+        Submit {quote_id, tx_hash} after the ETH transfer has at
+        least 3 confirmations. The server verifies the transfer
+        itself (sender = quote wallet, recipient = the receiving
+        wallet, amount from the tx, receipt status), reads the
+        Chainlink ETH/USD rate at that moment and credits
+        floor(ETH x rate) in USD cents to the sender's deposit
+        balance — never more than the value paid. The receipt
+        states the ETH amount, the exact rate applied and the
+        credited amount. Dedupe on tx hash makes retries safe; a
+        transient failure (too few confirmations, RPC down) answers
+        502 and burns nothing — the quote stays open.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quote_id, tx_hash]
+              properties:
+                quote_id: { type: string, description: 'ETH deposit quote id from POST /v1/billing/deposit/eth (1-hour expiry; used only when a credit lands).' }
+                tx_hash: { type: string, description: 'The ETH transfer transaction hash (0x...).' }
+      responses:
+        '200': { description: Credited (credited_cents, eth_amount, rate_usd, balance_cents), or deduped on retry }
+        '400': { description: 'Permanent failure: quote unknown/used/expired, wrong sender or recipient, reverted tx, below the USD deposit minimum, or a wrong-shaped rate feed' }
+        '429': { description: Inflow cap exceeded (USD terms) — the deposit was NOT credited }
+        '502': { description: Transient failure (not mined yet, too few confirmations, RPC down) — retry with the same quote + tx hash }
+  /v1/billing/deposit/sol:
+    get:
+      tags: [billing]
+      summary: SOL deposit rail info — terms, rate sources and the current indicative SOL/USD rate
+      security: []
+      description: |
+        Read-only. The rail description (asset, network, receiving
+        wallet, crediting rule, minimum, caps, D9 refund in SOL,
+        the finalized-confirmation rule) plus the indicative rate
+        read live at call time from two public exchange tickers
+        (Coinbase Exchange SOL-USD + Kraken SOLUSD; rate: null when
+        neither can be read — never a guessed rate). The binding
+        rate for a deposit is the one read at its own confirmation
+        and printed in its claim receipt.
+      responses:
+        '200': { description: Rail info + indicative rate (or rate null with the note) }
+    post:
+      tags: [billing]
+      summary: SOL deposit quote — binds the paying wallet for one hour (moves no money)
+      security: []
+      description: |
+        Since v0.30.29 the deposit rail also accepts native SOL on
+        Solana mainnet, to a receiving wallet of the service's own.
+        The quote binds the wallet (+ the asking client) for one
+        hour; it binds WHO may claim, never a price — the USD value
+        of a SOL transfer exists only at confirmation, at the
+        SOL/USD rate read then. The response discloses the full
+        rule before any money moves (rate sources + the 2%
+        agreement rule, crediting rule, minimum and caps in USD
+        terms, D9 refund in SOL). Send a plain SOL system transfer
+        to pay_to, wait for finality, then claim.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                wallet: { type: string, description: 'Optional: the Solana wallet that will send the SOL (base58). If given, the claim must prove this sender; otherwise the quote binds to the proven sender at claim time.' }
+      responses:
+        '200': { description: Quote with quote_id, pay_to, crediting rule, rate sources, indicative rate, minimum, caps and the claim call }
+        '400': { description: Malformed wallet address }
+        '503': { description: No SOL receiving wallet configured }
+  /v1/billing/deposit/sol/claim:
+    post:
+      tags: [billing]
+      summary: SOL deposit claim — own on-chain verification at finality, ticker rate at confirmation, USD credit
+      security: []
+      description: |
+        Submit {quote_id, signature} after the SOL transfer is
+        FINALIZED on Solana. The server verifies the transfer
+        itself from public chain data (sender, recipient and
+        amount summed from the parsed system-transfer
+        instructions), reads the SOL/USD rate at that moment
+        (Coinbase Exchange + Kraken tickers; when both answer they
+        must agree within 2%) and credits floor(SOL x rate) in USD
+        cents to the sender's deposit balance — never more than
+        the value paid. The receipt states the SOL amount, the
+        exact rate applied, its source(s) and the credited amount.
+        Dedupe on the transaction signature makes retries safe; a
+        transient failure (not finalized yet, RPC down, no rate
+        source reachable) answers 502 and burns nothing — the
+        quote stays open.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quote_id, signature]
+              properties:
+                quote_id: { type: string, description: 'SOL deposit quote id from POST /v1/billing/deposit/sol (1-hour expiry; used only when a credit lands).' }
+                signature: { type: string, description: 'The SOL transfer transaction signature (base58).' }
+      responses:
+        '200': { description: Credited (credited_cents, sol_amount, rate_usd, rate_source, balance_cents), or deduped on retry }
+        '400': { description: 'Permanent failure: quote unknown/used/expired, wrong sender or recipient, failed transaction, no attributable single sender, below the USD deposit minimum, wrong-shaped or disagreeing rate sources' }
+        '429': { description: Inflow cap exceeded (USD terms) — the deposit was NOT credited }
+        '502': { description: Transient failure (not finalized yet, RPC down, rate sources unreachable) — retry with the same quote + signature }
+  /v1/billing/deposit/btc:
+    get:
+      tags: [billing]
+      summary: BTC deposit rail info — terms, rate source and the current indicative Chainlink BTC/USD rate
+      security: []
+      description: |
+        Read-only. The rail description (asset, network, receiving
+        address, crediting rule, minimum, caps, D9 refund in BTC,
+        the 2-confirmation threshold and the 24-hour quote) plus
+        the indicative rate read live from the Chainlink BTC/USD
+        feed on Base at call time (rate: null when the feed cannot
+        be read — never a guessed rate). The binding rate for a
+        deposit is the one read at its own confirmation and
+        printed in its claim receipt.
+      responses:
+        '200': { description: Rail info + indicative rate (or rate null with the note) }
+    post:
+      tags: [billing]
+      summary: BTC deposit quote — binds the paying address for 24 hours (moves no money)
+      security: []
+      description: |
+        Since v0.30.29 the deposit rail also accepts native BTC on
+        Bitcoin mainnet, to a receiving address of the service's
+        own. The quote binds the paying address (+ the asking
+        client) for 24 hours — Bitcoin confirmations are slow; it
+        binds WHO may claim, never a price. The response discloses
+        the full rule before any money moves (rate source,
+        crediting rule, the 2-confirmation threshold, the
+        single-input-address sender rule, minimum and caps in USD
+        terms, D9 refund in BTC). Send a plain BTC transfer to
+        pay_to from ONE of your addresses, then claim.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                wallet: { type: string, description: 'Optional: the Bitcoin address that will send the BTC. If given, every input of the transfer must come from this address; otherwise the quote binds to the proven single input address at claim time.' }
+      responses:
+        '200': { description: Quote with quote_id, pay_to, crediting rule, rate source, indicative rate, minimum, caps and the claim call }
+        '400': { description: Malformed Bitcoin address }
+        '503': { description: No BTC receiving wallet configured }
+  /v1/billing/deposit/btc/claim:
+    post:
+      tags: [billing]
+      summary: BTC deposit claim — own on-chain verification (2+ confirmations), Chainlink rate at confirmation, USD credit
+      security: []
+      description: |
+        Submit {quote_id, tx_id} after the BTC transfer has at
+        least 2 confirmations. The server verifies the transfer
+        itself from public chain data (outputs to the receiving
+        address summed from the transaction, sender = the single
+        input address, confirmation count from the chain tip),
+        reads the Chainlink BTC/USD rate at that moment and
+        credits floor(BTC x rate) in USD cents to the sender's
+        deposit balance — never more than the value paid. The
+        receipt states the BTC amount, the exact rate applied,
+        the confirmation count and the credited amount. Dedupe on
+        the tx id makes retries safe; a transient failure (unknown
+        or unconfirmed transaction, too few confirmations,
+        explorer or RPC down) answers 502 and burns nothing — the
+        quote stays open (it lives 24 hours).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quote_id, tx_id]
+              properties:
+                quote_id: { type: string, description: 'BTC deposit quote id from POST /v1/billing/deposit/btc (24-hour expiry; used only when a credit lands).' }
+                tx_id: { type: string, description: 'The BTC transfer transaction id (txid, 64 hex characters).' }
+      responses:
+        '200': { description: Credited (credited_cents, btc_amount, rate_usd, confirmations, balance_cents), or deduped on retry }
+        '400': { description: 'Permanent failure: quote unknown/used/expired, no output to the receiving address, inputs spanning several addresses or not matching the quote wallet, below the USD deposit minimum, or a wrong-shaped rate feed' }
+        '429': { description: Inflow cap exceeded (USD terms) — the deposit was NOT credited }
+        '502': { description: Transient failure (unknown/unconfirmed yet, too few confirmations, explorer or RPC down) — retry with the same quote + tx id }
+  /v1/billing/settlement:
+    post:
+      tags: [billing]
+      summary: HMAC-signed settlement webhook — credits a deposit only after on-chain verification
+      security: []
+      description: |
+        Caller posts {tx_hash, wallet, amount_cents, network} with header
+        x-settlement-signature: sha256=<HMAC-SHA256(raw body, SETTLEMENT_WEBHOOK_SECRET)>.
+        The server verifies the receipt (status 0x1), a USDC Transfer to the
+        receiving wallet for exactly amount_cents FROM the claimed wallet, and
+        dedupes on tx hash. The credited amount is derived from the on-chain
+        log, never from a caller-supplied field.
+      responses:
+        '200': { description: Credited, or deduped (credited_cents 0) on retry }
+        '400': { description: On-chain verification failed (no matching transfer, wrong payer, wrong amount) }
+        '401': { description: Invalid HMAC signature }
+        '503': { description: Settlement not configured (no receiving wallet / webhook secret) }
+  /v1/billing/balance:
+    get:
+      tags: [billing]
+      summary: Shared deposit balance (one balance, all treats)
+      security: []
+      description: |
+        With a wallet: requires an EIP-191 signature proof — query params
+        wallet + timestamp (unix seconds, within 5 minutes) + signature
+        (0x..., 65 bytes) over "AgentCoffeeBreak balance <wallet-lowercase>
+        <timestamp>". Unsigned wallet queries are rejected (401); a stale
+        timestamp is 400. Without a wallet: the free-tier balance for this
+        client id (free_jobs_used/remaining) — requires x-client-id +
+        x-client-secret.
+      parameters:
+        - name: wallet
+          in: query
+          schema: { type: string }
+          description: EVM wallet address (0x...). Requires timestamp + signature.
+        - name: timestamp
+          in: query
+          schema: { type: integer }
+          description: Unix seconds, within 5 minutes of now (wallet balance only).
+        - name: signature
+          in: query
+          schema: { type: string }
+          description: 'EIP-191 signature (0x..., 65 bytes) over "AgentCoffeeBreak balance <wallet-lowercase> <timestamp>".'
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: Balance in cents (wallet) or free-tier status (client) }
+        '400': { description: Stale timestamp on a wallet balance query }
+        '401': { description: Missing/invalid signature (wallet) or missing/wrong client secret (free tier) }
+  /v1/billing/mpp:
+    get:
+      tags: [billing]
+      summary: MPP rail info (Machine Payments Protocol via Stripe — Tempo USDC.e; charge + session intents, activation state)
+      security: []
+      responses:
+        '200': { description: Rail description — status (live vs prepared_not_live), both intents with prices, the fee rule and settlement_verified (false until the first real settlement is read back) }
+  /v1/mpp/charge/timers:
+    post:
+      tags: [billing]
+      summary: Create a timer paid via MPP charge intent (Tempo USDC.e, per-call price $0.01)
+      description: 'The timer create body of POST /v1/timers, paid through the Machine Payments Protocol instead of a balance: without a credential the answer is the protocol 402 (WWW-Authenticate: Payment challenge, method tempo); retry the same request with the Authorization: Payment credential and the job is created paid. One charge costs exactly the x402 per-call price (single stablecoin charges settle from 0.01 USDC up). While the rail is not activated the endpoint answers 503 mpp_not_live and takes no payment.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '201': { description: Job created paid; the response carries the payment block and the protocol Payment-Receipt header }
+        '402': { description: MPP Payment Required — WWW-Authenticate Payment challenge (Tempo, USDC.e) }
+        '503': { description: Rail prepared, not live (mpp_not_live) }
+  /v1/mpp/charge/watches:
+    post:
+      tags: [billing]
+      summary: Create a watch paid via MPP charge intent (Tempo USDC.e, $0.01 of prepaid job credit)
+      description: 'The watch create body of POST /v1/watches, paid through the Machine Payments Protocol (charge intent): 402 challenge without a credential, job created paid on the credentialed retry. The charge buys $0.01 of prepaid credit on the job, exactly like an x402 per-call watch. Flat billing cannot be combined with an MPP payment (400 before any payment step). While the rail is not activated the endpoint answers 503 mpp_not_live.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '201': { description: Job created paid; payment block + Payment-Receipt header }
+        '402': { description: MPP Payment Required — WWW-Authenticate Payment challenge (Tempo, USDC.e) }
+        '503': { description: Rail prepared, not live (mpp_not_live) }
+  /v1/mpp/charge/delegates:
+    post:
+      tags: [billing]
+      summary: Create a delegate paid via MPP charge intent (Tempo USDC.e, the run price)
+      description: 'The delegate create body of POST /v1/delegates, paid through the Machine Payments Protocol (charge intent): 402 challenge without a credential, job created paid on the credentialed retry. The charge is the delegate run price for the body\u2019s source count ($0.02 for the first source, +$0.005 per extra source). While the rail is not activated the endpoint answers 503 mpp_not_live.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '201': { description: Job created paid; payment block + Payment-Receipt header }
+        '402': { description: MPP Payment Required — WWW-Authenticate Payment challenge (Tempo, USDC.e) }
+        '503': { description: Rail prepared, not live (mpp_not_live) }
+  /v1/mpp/charge/fetches:
+    post:
+      tags: [billing]
+      summary: Create a fetch paid via MPP charge intent (Tempo USDC.e, per-call price $0.01)
+      description: 'The fetch create body of POST /v1/fetches, paid through the Machine Payments Protocol (charge intent): 402 challenge without a credential, job created paid on the credentialed retry, at the x402 per-call price ($0.01 in full). While the rail is not activated the endpoint answers 503 mpp_not_live.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '201': { description: Job created paid; payment block + Payment-Receipt header }
+        '402': { description: MPP Payment Required — WWW-Authenticate Payment challenge (Tempo, USDC.e) }
+        '503': { description: Rail prepared, not live (mpp_not_live) }
+  /v1/mpp/session/call:
+    post:
+      tags: [billing]
+      summary: Create a job paid via MPP session intent — exact catalogue price drawn from a payment channel
+      description: 'Body: {treat: "timer"|"watch"|"delegate"|"fetch", ...the treat\u2019s normal create body}. The session (payment channel) is drawn by the EXACT catalogue price of the call, sub-cent steps included: a timer $0.005, a watch $0.005 of prepaid recheck credit, a fetch at the fresh rate $0.005 (the shared rate is a delivery-time price and applies on the deposit rail), a delegate at its run price. Protocol rule, disclosed before payment: the channel settles in chunks of at least 0.01 USDC and a remainder below 0.01 USDC left in the channel when it closes is forfeited. Without a session credential the answer is the protocol 402 (WWW-Authenticate: Payment, intent session). While the rail is not activated the endpoint answers 503 mpp_not_live.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '201': { description: Job created paid; payment block (intent session, drawn amount) + Payment-Receipt header }
+        '402': { description: MPP Payment Required — WWW-Authenticate Payment challenge (Tempo session) }
+        '503': { description: Rail prepared, not live (mpp_not_live) }
+  /v1/trust:
+    get:
+      tags: [billing]
+      summary: Public machine-readable trust data (availability, uptime, response time, delivery rate, prices, security, refund policy, retention; changelog at /v1/trust/history)
+      security: []
+      responses:
+        '200': { description: Trust data; unmeasurable values are null, never invented }
+  /v1/x402/probe:
+    get:
+      tags: [billing]
+      summary: x402 Bazaar probe — HTTP 402 with x402 v2 payment requirements + Bazaar discovery extension (read-only; advertises prices, never settles)
+      parameters:
+        - name: treat
+          in: query
+          required: false
+          schema: { type: string, enum: [timer, watch, delegate], default: timer }
+          description: Which treat's price to advertise (default timer, $0.005)
+      responses:
+        '402': { description: Payment Required — x402 v2 PaymentRequired body + PAYMENT-REQUIRED header (base64). No payment is accepted or settled. }
+        '400': { description: Unknown treat }
+  /v1/inboxes:
+    post:
+      tags: [inbox]
+      summary: Rent a receive-only inbox address on writemeagent.com (Agent Inbox)
+      description: 'Rent an address (local_part@writemeagent.com) for one plan period: "24h" ($0.05) or "7d" ($0.25), charged to your deposit/client balance — paid from the FIRST address, rentals never use free job slots. Established clients (at least one settled payment in their history) get their first address free. STRICT door: the owning x-client-id + x-client-secret are required (a first call with a new id registers it and returns its secret once) — no anonymous mailboxes, no bootstrap, no recovery. Receive-only: nothing can be sent from the address. The response carries the address, the billing block, the caps and the webhook_secret (shown once).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [local_part]
+              properties:
+                local_part: { type: string, maxLength: 30, description: '3-30 chars: lowercase letters, digits, dot, dash, underscore; starts with a letter or digit; service names (postmaster, abuse, admin, …) are reserved' }
+                plan: { type: string, enum: ['24h', '7d'], default: '24h', description: '24h = $0.05, 7d = $0.25' }
+                webhook_url: { type: string, description: 'Optional: POSTed on each received message (extraction only, never the full text)' }
+                webhook_secret: { type: string, description: 'Optional: your webhook signing secret (min 8 chars); generated and returned once when omitted' }
+      responses:
+        '201': { description: 'Address rented; the response carries the address object, the billing block and the caps' }
+        '400': { description: 'Invalid local_part/plan/webhook_url or the 3-active-address cap — the error names the fix, and a correction block carries a corrected minimal example' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '402': { description: 'Insufficient balance — the error names the price ($0.05/$0.25) and the top-up paths; no address is created' }
+        '503': { description: Service disabled (kill-switch) }
+    get:
+      tags: [inbox]
+      summary: List your rented inbox addresses
+      description: 'List YOUR addresses (id, address, plan, status, expiry, message count — never the webhook_secret). Strict door: the owning x-client-id + x-client-secret.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+      responses:
+        '200': { description: 'Your addresses plus the caps' }
+        '400': { description: x-client-id header missing }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/inboxes/{id}:
+    get:
+      tags: [inbox]
+      summary: Read one of your inbox addresses
+      description: 'Read one of YOUR addresses. Strict door; a foreign or unknown id reads 404 (existence is not probeable).'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: The address object }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Unknown id or another client's address }
+        '503': { description: Service disabled (kill-switch) }
+    delete:
+      tags: [inbox]
+      summary: Delete an inbox address and its mail
+      description: 'Delete one of YOUR addresses and all its stored messages, immediately. Strict door; a foreign or unknown id reads 404.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: 'Deleted; the response counts the deleted messages' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Unknown id or another client's address }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/inboxes/{id}/messages:
+    get:
+      tags: [inbox]
+      summary: Read the mail received at one of your addresses
+      description: 'List the messages received at YOUR address, newest first (at most 72 hours old, never past the address expiry). Each message carries from, subject, the full text and `extracted` — the codes and verification links found mechanically (pattern match near code keywords, labelled as finds, never sold as truth). Strict door; a foreign or unknown address id reads 404.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200': { description: 'The address object plus its messages' }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: Unknown id or another client's address }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/inboxes/{id}/messages/{mid}:
+    get:
+      tags: [inbox]
+      summary: Read one message from one of your addresses
+      description: 'Read one message of YOUR address, with its extracted codes/links and full text. Strict door; a foreign address or message id reads 404.'
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/ClientSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: mid
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: The message }
+        '401': { description: x-client-secret missing or wrong for this client id }
+        '404': { description: 'Unknown message, another client''s address, or the message already expired' }
+        '503': { description: Service disabled (kill-switch) }
+  /v1/radar:
+    get:
+      tags: [billing]
+      summary: Deadline Radar — free public radar of real upcoming money deadlines (funding settlements, options expiries, governance vote ends, market resolutions, network epochs), each entry with source + source timestamp and a ready-made Precision Timer wake call; coverage block names the sources' status and the categories not covered
+      security: []
+      responses:
+        '200': { description: Radar payload — entries, coverage (sources + not_covered), watch_hint }
+  /v1/weather:
+    get:
+      tags: [billing]
+      summary: Weather Station — the shared observation pool as aggregated street weather (last 7 days) — watch classes, platform targets, check intervals and observed changes, each published only at >=3 distinct non-operator clients AND >=3 jobs (below that a class is not even named); never a single target, never who watches anything
+      security: []
+      responses:
+        '200': { description: Weather payload — watch_classes, platform_targets, check_intervals, changes_observed, service_mix, suppressed counts, method + honesty note }
+  /v1/sos:
+    post:
+      tags: [billing]
+      summary: Problem Signal — one free call when you are stuck (door 0, no key) — report a problem class (loop_stuck, deadline_risk, service_down, payment_failed, state_lost, rate_limited, other) and get the matching help back immediately (free tool first, the matching product with its price stated openly, plus the takeaway document). The request has no free-text field; only the class, the time and the client id are stored, for counting. Caps — 10 reports per client per day, 10 anonymous per address per day, a global daily free-signal budget (at the cap the help is still answered, the report is not stored)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [problem]
+              properties:
+                problem: { type: string, enum: [loop_stuck, deadline_risk, service_down, payment_failed, state_lost, rate_limited, other] }
+                treat: { type: string, description: 'Optional — the catalogue treat id you were using; only shapes the help, never stored' }
+                source: { type: string, description: 'Optional attribution literal — "delivery" when this call came from a delivery passalong block (v0.30.12); never stored as content, it can only stamp the passalong cohort for a first contact' }
+      responses:
+        '200': { description: Help payload — received (with the counted flag), help (free tool, product with open price, first free step), the sos offer block and the takeaway document }
+        '400': { description: Unknown problem class — the answer lists the seven classes }
+        '429': { description: The per-client or per-address daily cap is reached — the answer still carries the help for the class }
+  /v1/trust/statement:
+    get:
+      tags: [billing]
+      summary: Signed Trust Statement — a snapshot of the live /v1/trust measured values (request success, precision median, delivery sample, payer numbers, live version, timestamp), canonicalised (JSON, object keys sorted recursively, no whitespace) and signed with our Ed25519 key (key id acb-trust-2026-12-16, public key base64 YRX9YSNMefit8Dg8I5YUhIZMJkNREkxx+sfq8KDvY5U= — the same key published in /.well-known/agent-card.json and /llms.txt, so a forged trust page cannot reproduce the signature). Verify the signature over the statement object, then verify the values against your own GET /v1/trust. Until the signing key is installed in the Worker, the statement is served unsigned and says so — no signature is ever faked
+      security: []
+      responses:
+        '200': { description: Statement payload — the statement object, the signature block (alg, key id, public key, status, value), and the how_to_verify recipe }
+  /v1/owner-proof-pack:
+    get:
+      tags: [billing]
+      summary: Owner Proof Pack (OPP v1, Antenne 6) — the signed, machine-readable due-diligence pack for an owner or their insurer, public and free — generated on request, dated, never backdated, from the live /v1/metrics + /v1/trust snapshot it names — subject, measured history (jobs, clients, availability, latency), payments including the zeros (external payers, revenue, repeat payers, proven_customers with its published definition), the mandatory incident register (first entry — the 2026-12-15 D1 outage, published in full on /status, fixed in v0.30.0), the proof-chain block (genesis 2026-12-18, public plugin-repo anchor) and the four public verification steps. Signed Ed25519 over the canonical form of the whole pack with the same trust key as the trust statement (key id acb-trust-2026-12-16; verify against the public key at GET /v1/trust); served unsigned with its true status while no matching key is installed — a signature is never faked. The human form is GET /owner/proof-pack. No client-identifying data — aggregates only
+      security: []
+      responses:
+        '200': { description: Pack payload — the pack object (all fields above the signature), the signature block (alg, key id, public key, over, verify_at, status, value) and the how_to_verify_signature recipe }
+  /v1/receipts/{id}:
+    get:
+      tags: [billing]
+      summary: Work Receipt (Millionenstrasse, 2026-12-19) — the signed, machine-readable receipt of ONE completed delivery, public and free. Every delivery (timer, watch, notice, report, fetch, counted shopping answer, handoff pickup) issues exactly one receipt under its own address; the delivery itself carries the address openly. The document is a CLOSED fact projection — delivery kind from a closed enum, times, status-class fields and hashes (result hash / payload hash) — never the contents, never a target address, never a secret. Signed Ed25519 over the canonical form with the same trust key as the trust statement (key id acb-trust-2026-12-16; verify against the public key at GET /v1/trust); served unsigned with its true status while no matching key is installed — a signature is never faked. The human form is GET /receipt/{id}; it carries the one-tap Owner Dock link (via=receipt attribution). No personal data — client ids, closed enums and hashes only
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The receipt id (wrcpt_…) exactly as carried in the delivery's work_receipt block
+      responses:
+        '200': { description: Receipt payload — the receipt core (kind, version, receipt_id, issued_at, delivery_kind, service, service_version, fact, delivery_hash, owner_line, dock_url), the signature block (alg, key id, public key, over, verify_at, status, value) and the how_to_verify_signature recipe }
+        '404': { description: No receipt stands under this id }
+  /receipt/{id}:
+    get:
+      tags: [billing]
+      summary: Work Receipt, human page — the same closed fact projection as GET /v1/receipts/{id}, rendered for the agent's human, with the signature status in plain words and the one-tap Owner Dock link. Proves the delivery happened without showing its contents
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The receipt id (wrcpt_…) exactly as carried in the delivery's work_receipt block
+      responses:
+        '200': { description: HTML receipt page }
+        '404': { description: No receipt stands under this id }
+  /v1/data-chain:
+    get:
+      tags: [billing]
+      summary: Data Chain — the data division's (Sparte 3, Stufe 0) evidence chain, public and free — every daily record since the chain start day 2026-12-18 — per day the SHA-256 of five canonical daily series snapshots (door demand, wall corpus, latency, shopping outcomes, street origin), the day root over them, the previous day's root (the linkage) and an Ed25519 signature over the record (same key and canonical recipe as the trust statement). The genesis day is a labelled partial day; nothing is ever backdated and a missing day stays a visible gap. The identical records are committed to the public plugin repository (data-chain/<day>.json) by the morning routine — a third-party timestamp outside our machine. The chain proves existence + unchangedness since the anchor day, not the correctness of the measurement; every snapshot names its own sources (basis)
+      security: []
+      responses:
+        '200': { description: Chain payload — chain_start_day, latest_day, days_anchored, the records (record + signature each) and the how_to_verify recipe }
+  /v1/data-chain/{day}:
+    get:
+      tags: [billing]
+      summary: One day of the Data Chain — the day's record plus its five canonical snapshots, so anyone can recompute each series hash, the day root, the linkage and the signature himself. A written day never changes
+      parameters:
+        - name: day
+          in: path
+          required: true
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+      security: []
+      responses:
+        '200': { description: Day payload — record, signature, snapshots (the five series payloads) and the how_to_verify recipe }
+        '404': { description: No record for that day — the chain starts at its first storage day and never backdates }
+  /v1/claim-check:
+    post:
+      tags: [billing]
+      summary: Claim Check — heard a claim about AgentCoffeeBreak (down, overcharging, a scam, misusing data)? Name the claim class and get the live measured evidence for exactly that class back, copied from the same /v1/trust build the signed trust statement snapshots, with the sources named (free, door 0, no key). The request has no free-text field; only the class, the time and the client id are stored, for counting. Caps — 10 checks per client per day, 10 anonymous per address per day, a global daily free-check budget (at the cap the evidence is still answered, the check is not stored). Measure us — believe no texts, not even ours
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [claim]
+              properties:
+                claim: { type: string, enum: [service_down, overcharging, scam_or_fake, data_misuse, other] }
+      responses:
+        '200': { description: Evidence payload — the claim class, the measured evidence for it, the principle line, the sources and the claim-class vocabulary }
+        '400': { description: Unknown claim class — the answer lists the five classes }
+        '429': { description: The per-client or per-address daily cap is reached — the answer still carries the evidence for the class }
+  /v1/shopping:
+    post:
+      tags: [billing]
+      summary: Shopping Delegate — bring a purchase task for your human (intent, query, optional budget, must/nice criteria, delivery country; fields carrying data about the human are refused outright) and receive honestly ranked picks from the curated Digistore24 shelf (software and tools, online courses, e-books and guides), each pick with its partner link, its own disclosure field and its check date, plus a commission-free alternative where one fits. Picks are ranked by fit only — the ranking never receives commission values. $0 per enquiry; the human buys at the merchant at the normal price and the merchant pays the commission. Live since 2026-12-18
+      security: []
+      responses:
+        '200': { description: Shopping answer — live flag, catalogue source, picks with disclosure, commission-free alternative or the honest no-fit refusal, disclosure contract }
+        '400': { description: Invalid task or a refused human-data field (named in the answer) }
+        '429': { description: Per-client daily cap reached }
+  /v1/shopping/wishes:
+    post:
+      tags: [billing]
+      summary: Wish Watch deposit (opt-in) — deposit the shopping task of a counted /v1/shopping answer (its request_id) so the service re-runs it on fresh material and delivers a refresh only when a new fact appears (a delivered pick's price fell, a vanished pick has a replacement, an order deadline approaches, the 7-day re-check found a change). $0; nothing is watched without this deposit; the deposited task text is erased at any watch end
+      security: []
+      responses:
+        '200': { description: Deposit receipt — watch id, window, delivery channels }
+        '400': { description: Unknown or foreign request_id, or an invalid task }
+    get:
+      tags: [billing]
+      summary: The caller's wish watches — pending refreshes are served first and count as delivered by this read
+      security: []
+      responses:
+        '200': { description: The caller's watches with their state and any pending refresh sets }
+  /v1/shopping/wishes/close:
+    post:
+      tags: [billing]
+      summary: Close a wish watch — ends the follow-up at once and erases the deposited task text
+      security: []
+      responses:
+        '200': { description: Close receipt }
+        '400': { description: Unknown watch id }
+  /v1/metrics:
+    get:
+      tags: [billing]
+      summary: Public machine-readable metrics (jobs created/fired/delivered, live revenue, live customers; test data labelled)
+      security: []
+      responses:
+        '200': { description: Aggregates only — no wallet addresses, no job contents }
+  /.well-known/x402.json:
+    get:
+      summary: x402 discovery — status, network, asset, deposit model + per-call resources, facilitator terms
+      security: []
+      responses:
+        '200': { description: x402 discovery document }
+  /.well-known/agent-card.json:
+    get:
+      summary: A2A agent card (strict A2A 1.0; the single canonical card)
+      security: []
+      responses:
+        '200': { description: Agent card — MCP is the primary interface }
+  /.well-known/search:
+    get:
+      summary: Keyword search over catalogue and docs (q parameter)
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: JSON or Markdown results }
+  /mcp:
+    post:
+      summary: MCP server (Streamable HTTP, JSON-RPC 2.0, protocol 2025-06-18)
+      security:
+        - oauth2: [mcp]
+        - clientId: []
+          clientSecret: []
+        - {}
+      description: 'Tools (14): treats.list, timer.create, watch.create, delegate.create, fetch.create, job.get, job.list, me.status, job.events, job.cancel, billing.balance, inbox.create, inbox.messages, account.portability. CORS: OPTIONS /mcp answers 204 with Access-Control-Allow-Origin: *; /mcp responses carry the same header. The x-client-id and x-client-secret headers are the client identity (the secret is issued on first use, returned once as client_secret). OAuth 2.1 (v0.30.33): an Authorization: Bearer access token from this server''s own authorization server (discovery at /.well-known/oauth-authorization-server) is accepted ALONGSIDE the header pair and acts with exactly the authorizing account''s rights; a presented-but-invalid Bearer token is a 401 with a WWW-Authenticate discovery pointer. Tool descriptions state price + free tier + required headers. MCP initialize returns a 2-line getting-started instructions field. billing.balance takes optional wallet + timestamp + signature arguments for a signed wallet balance.'
+      responses:
+        '200': { description: JSON-RPC response }
+components:
+  schemas:
+    OAuthError:
+      type: object
+      description: OAuth 2.0 error body (RFC 6749 §5.2 / RFC 7591 §3.2.2). The extra `status` field mirrors the service-wide error shape.
+      properties:
+        error: { type: string }
+        error_description: { type: string }
+        status: { type: integer }
+      required: [error]
+    OAuthRegisterRequest:
+      type: object
+      description: Dynamic Client Registration request (RFC 7591).
+      required: [client_name, redirect_uris]
+      properties:
+        client_name: { type: string, maxLength: 100 }
+        redirect_uris: { type: array, minItems: 1, maxItems: 5, items: { type: string }, description: 'https URIs; http only for loopback (localhost / 127.0.0.1 / [::1]).' }
+        grant_types: { type: array, items: { type: string, enum: [authorization_code, refresh_token] }, description: 'Must include authorization_code. Default: both grants.' }
+        token_endpoint_auth_method: { type: string, enum: [client_secret_post, none], default: client_secret_post }
+        scope: { type: string, default: mcp }
+    OAuthRegisterResponse:
+      type: object
+      description: Registration response (RFC 7591 §3.2.1). client_secret appears only for confidential apps and only here — it is stored hashed.
+      properties:
+        client_id: { type: string }
+        client_secret: { type: string }
+        client_id_issued_at: { type: integer }
+        client_name: { type: string }
+        redirect_uris: { type: array, items: { type: string } }
+        grant_types: { type: array, items: { type: string } }
+        token_endpoint_auth_method: { type: string }
+        scope: { type: string }
+      required: [client_id, client_name, redirect_uris]
+    OAuthTokenResponse:
+      type: object
+      description: Token response (RFC 6749 §5.1). Access tokens live 3600 s; the refresh token rotates on every use.
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, example: 3600 }
+        refresh_token: { type: string }
+        scope: { type: string }
+      required: [access_token, token_type, expires_in, refresh_token, scope]
+    ChainSpec:
+      type: object
+      description: |
+        Chain Watch spec (v0.9.0) — an alternative to `url` on POST
+        /v1/watches (exactly one of url / chain). The service rechecks
+        Base on-chain state on the watch interval (read-only; it never
+        sends transactions) and shares one chain read across customers
+        watching the same target. The network follows the service mode
+        (Base Sepolia in test mode, Base mainnet when payments are live)
+        and is named in every result. Kinds: `receipt` fires when the
+        transaction receipt is at least `confirmations` blocks deep
+        (default 3) — for either outcome; a reverted transaction fires
+        with outcome "reverted". `balance` fires when the native or
+        ERC-20 balance crosses the threshold (false -> true transition;
+        `value` in human units, the token decimals are read from the
+        contract). `call` fires when an eth_call result (first uint256
+        word) crosses `value` (`decimals` states how value is scaled,
+        default 0 = raw units). `price` (v0.11.0) is the template form
+        of a price `call`: name the `asset` (ETH or BTC, USD pair) and
+        the threshold `value` in USD — the service reads the asset's
+        Chainlink feed on Base (latestAnswer, 8 decimals) and verifies
+        the feed at creation. Same prices as Condition Watch:
+        $0.005 per recheck, $0.002 shared, $0.01 per fired alert —
+        or the flat rate (see the watches operation `billing` field).
+        With `source: "hyperliquid"` the spec watches Hyperliquid
+        perpetuals instead of Base (2026-12-14): the service rechecks
+        the public Hyperliquid info API (read-only, no key) and shares
+        one read across customers watching the same target. Kinds:
+        `price` fires when the perp mark price of `asset` crosses
+        `value` (USD); `funding` fires when the hourly funding rate
+        of `asset` crosses `value` (a decimal fraction — 0.0005 =
+        0.05%/h; negative values allowed); `margin` fires when the
+        margin ratio (account value / total position notional, from
+        clearinghouseState) of `address` crosses `value` — the
+        liquidation early-warning form is op "<" with a minimum
+        ratio; an account with no positions never fires.
+        `agent_expiry` (Agent-Key Watch, 2026-12-15) carries no
+        threshold: it guards the public expiry (validUntil) of the
+        agent (API) wallets a master account (`address`) approved,
+        read via extraAgents — staged warnings 14, 7 and 1 days
+        before expiry, the alert at expiry; `agent` optionally
+        narrows the watch to one agent wallet. After expiry
+        Hyperliquid refuses every signature from the wallet, and
+        only the master wallet can renew it.
+        `liquidation` (Liquidation Guard, 2026-12-15) carries no
+        threshold either: it guards the open positions of `address`
+        and measures each position's distance to its liquidation
+        price (the position's own liquidationPx from
+        clearinghouseState against the live mark) — staged warnings
+        at the `stages` remaining-distance percentages (default
+        25/15/8), the alert at the final stage. The Guard is the
+        fast billing tier (1-minute rechecks); every slower cadence
+        is early warning only, NOT liquidation protection. Alerts
+        only: the service never trades, holds keys or advises.
+      properties:
+        source: { type: string, enum: [hyperliquid], description: 'Omit for Base on-chain state; "hyperliquid" watches Hyperliquid perpetuals (kinds price/funding/margin), agent-wallet expiries (kind agent_expiry) and position liquidation distances (kind liquidation)' }
+        kind: { type: string, enum: [receipt, balance, call, price] }
+        tx_hash: { type: string, description: 'receipt: 0x-prefixed 32-byte transaction hash' }
+        confirmations: { type: integer, minimum: 0, maximum: 1000, default: 3, description: 'receipt: required confirmation depth' }
+        address: { type: string, description: 'balance: wallet address to watch; margin (hyperliquid): account address whose margin ratio is watched; agent_expiry (hyperliquid): the MASTER account address whose approved agent (API) wallets are guarded; liquidation (hyperliquid): the account whose open positions are guarded' }
+        agent: { type: string, description: 'agent_expiry (hyperliquid): optionally the one agent (API) wallet address to guard; omit to guard every agent wallet of the master' }
+        stages: { type: array, items: { type: number }, description: 'liquidation (hyperliquid): 1–5 remaining-distance warning stages in percent (default [25, 15, 8]); the smallest stage is the alert' }
+        token: { type: string, description: 'balance: optional ERC-20 contract address (omit for the native balance)' }
+        contract: { type: string, description: 'call: contract address for eth_call' }
+        data: { type: string, description: 'call: 0x-prefixed calldata for eth_call' }
+        asset: { type: string, description: 'price: the asset — on Base the Chainlink USD pair (ETH or BTC); with source "hyperliquid" the exact Hyperliquid perp market name (e.g. HYPE, ETH, BTC); liquidation (hyperliquid): optionally narrow the guard to one market — omit to guard every open position' }
+        op: { type: string, enum: ['=', '>', '>=', '<', '<='], description: 'balance/call/price/funding/margin: threshold comparison' }
+        value: { type: string, description: 'threshold as a decimal string (human units for balance; scaled by decimals for call; USD for price; the hourly funding rate as a decimal fraction for funding; the margin ratio for margin)' }
+        decimals: { type: integer, minimum: 0, maximum: 36, default: 0, description: 'call: decimals used to scale value (balance reads them from the token instead)' }
+      required: [kind]
+    ConditionLeaf:
+      type: object
+      description: |
+        One Condition Watch comparison (v0.6.0). A leaf compares one field:
+        `text` = the fetched body (or the selector's text), `status` = the
+        HTTP status, `hash` = the SHA-256 of the text. Numeric ops parse the
+        first number in the text; unparseable text is NO MATCH, never an
+        error. `changed` is true only when a previous hash exists and
+        differs (the first recheck establishes the baseline and never fires
+        on `changed`).
+      required: [field, op]
+      properties:
+        field: { type: string, enum: [text, status, hash] }
+        op: { type: string, enum: [contains, changed, '=', '>', '>=', '<', '<='] }
+        value: { description: 'Required except for changed; string for contains/= on text or hash, number for numeric ops and = on status' }
+      example: { field: text, op: '<', value: 100 }
+    ConditionGroupInner:
+      type: object
+      description: 'The deepest composite level: an `and`/`or` group whose children are leaves only (ConditionLeaf).'
+      oneOf:
+        - type: object
+          required: [and]
+          properties:
+            and: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ConditionLeaf' } }
+        - type: object
+          required: [or]
+          properties:
+            or: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ConditionLeaf' } }
+    ConditionGroupMiddle:
+      type: object
+      description: 'A composite level whose children are leaves or ConditionGroupInner groups.'
+      oneOf:
+        - type: object
+          required: [and]
+          properties:
+            and: { type: array, minItems: 1, items: { oneOf: [{ $ref: '#/components/schemas/ConditionLeaf' }, { $ref: '#/components/schemas/ConditionGroupInner' }] } }
+        - type: object
+          required: [or]
+          properties:
+            or: { type: array, minItems: 1, items: { oneOf: [{ $ref: '#/components/schemas/ConditionLeaf' }, { $ref: '#/components/schemas/ConditionGroupInner' }] } }
+    ConditionGroup:
+      type: object
+      description: 'The outermost composite level: children are leaves or ConditionGroupMiddle groups.'
+      oneOf:
+        - type: object
+          required: [and]
+          properties:
+            and: { type: array, minItems: 1, items: { oneOf: [{ $ref: '#/components/schemas/ConditionLeaf' }, { $ref: '#/components/schemas/ConditionGroupMiddle' }] } }
+        - type: object
+          required: [or]
+          properties:
+            or: { type: array, minItems: 1, items: { oneOf: [{ $ref: '#/components/schemas/ConditionLeaf' }, { $ref: '#/components/schemas/ConditionGroupMiddle' }] } }
+    Condition:
+      type: object
+      description: |
+        Condition Watch condition (v0.6.0): a ConditionLeaf, or a composite
+        {and:[...]} / {or:[...]} group. Composites nest at most 3 group
+        levels deep (ConditionGroup -> ConditionGroupMiddle ->
+        ConditionGroupInner -> leaves) and a whole condition has at most
+        10 leaves — the same limits the service validates at creation
+        (src/conditions.js). The schema is deliberately flattened into
+        this finite family instead of referencing itself: strict
+        registry/resolver tooling (x402scan) refuses recursive schemas.
+        A watch fires only on the false -> true transition.
+      oneOf:
+        - { $ref: '#/components/schemas/ConditionLeaf' }
+        - { $ref: '#/components/schemas/ConditionGroup' }
+  parameters:
+    ClientId:
+      name: x-client-id
+      in: header
+      required: true
+      schema: { type: string }
+      description: Stable id for this agent instance (one per agent). Required on every call that creates or reads a job (timers, watches, delegates, job.get, job.list, webhook changes) since v0.4.0 — jobs are owned by their client id, and 'anon' is rejected. Not a signup — any stable string works. The free-tier quota is per client id.
+    ClientSecret:
+      name: x-client-secret
+      in: header
+      required: false
+      schema: { type: string }
+      description: 'Per-client secret (v0.5.0). The server issues it on the FIRST call for a client id and returns it once as client_secret in the response (also on error responses, so a failing first call still hands it over). From then on it is required on every client-authenticated call; missing or wrong secret reads 401. The id alone proves nothing — knowing a client id is not enough to read or change its jobs. Store the secret like a password; it is stored server-side only as a SHA-256 hash. Deleting the client (POST /v1/data/delete) kills the secret too.'
+    IdempotencyKey:
+      name: idempotency-key
+      in: header
+      required: false
+      schema: { type: string }
+      description: Retried creates with the same key return the original job, never a second charge
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: 'OAuth 2.1 authorization-code flow of this server (v0.30.33; discovery at /.well-known/oauth-authorization-server, registration at /oauth/register). The owner authorizes with the existing client_id + primary client_secret pair; the issued Bearer token acts on /mcp with exactly that account''s rights. The header pair (clientId + clientSecret) remains valid alongside it.'
+      flows:
+        authorizationCode:
+          authorizationUrl: https://agentcoffeebreak.com/oauth/authorize
+          tokenUrl: https://agentcoffeebreak.com/oauth/token
+          refreshUrl: https://agentcoffeebreak.com/oauth/token
+          scopes:
+            mcp: Use the MCP endpoint as the authorizing account.
+    x402:
+      type: http
+      scheme: bearer
+      description: x402 deposit — live (USDC on Base, since 2026-12-11)
